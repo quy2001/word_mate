@@ -1,7 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:word_mate/presentation/responsive/screen_fit.dart';
+import 'package:word_mate/presentation/motion/entrance.dart';
+import 'package:word_mate/presentation/widgets/settings/language_menu.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/gen/assets.gen.dart';
 import 'package:word_mate/injector.dart';
@@ -33,11 +38,15 @@ class RegisterScreen extends StatelessWidget {
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 24.w),
+                    padding: EdgeInsets.symmetric(horizontal: context.sidePadding(24.w, ContentWidth.form)),
                     child: Column(
                       children: [
-                        SizedBox(height: 60.h),
-                        const GlowingText('WORDY'),
+                        // Đủ chỗ cho vùng chạm của lá cờ, kể cả trên máy nhỏ
+                        SizedBox(
+                          height: max(60.h, 52),
+                          child: const Align(alignment: Alignment.topRight, child: LanguageMenu()),
+                        ),
+                        const Entrance(child: FittedBox(child: GlowingText('WORD MATE'))),
                         SizedBox(height: 12.h),
                         Text(
                           l10n.registerSubtitle,
@@ -59,7 +68,9 @@ class RegisterScreen extends StatelessWidget {
                         BlocBuilder<RegisterBloc, RegisterState>(
                           buildWhen: (previous, current) => previous.selectedAvatar != current.selectedAvatar,
                           builder: (context, state) {
-                            return AvatarSelector(
+                            return Entrance(
+                              index: 2,
+                              child: AvatarSelector(
                               avatars: [
                                 Assets.images.fox.path,
                                 Assets.images.octopus.path,
@@ -72,6 +83,7 @@ class RegisterScreen extends StatelessWidget {
                               onAvatarSelected: (avatar) {
                                 context.read<RegisterBloc>().add(SelectAvatarEvent(avatar));
                               },
+                              ),
                             );
                           },
                         ),

@@ -2,39 +2,49 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/injector.dart';
+import 'package:word_mate/l10n/app_localizations.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/presentation/views/add_word/bloc/add_word_bloc.dart';
 import 'package:word_mate/presentation/views/add_word/bloc/add_word_event.dart';
 import 'package:word_mate/presentation/views/add_word/bloc/add_word_state.dart';
-import 'package:word_mate/presentation/widgets/add_word/word_type_selector.dart';
-import 'package:word_mate/presentation/widgets/add_word/topic_selector.dart';
-import 'package:word_mate/presentation/widgets/add_word/add_word_submit_button.dart';
+import 'package:word_mate/presentation/widgets/add_word/word_card.dart';
+import 'package:word_mate/presentation/widgets/add_word/word_pickers.dart';
+import 'package:word_mate/presentation/widgets/add_word/word_sheet.dart';
 
 /// Shows the Add New Word bottom sheet.
 /// Call this from the center nav button's onTap.
-Future<bool?> showAddWordBottomSheet(BuildContext context, {int? preSelectedTopicId, bool hideTopicSelector = false}) {
-  return showModalBottomSheet<bool>(
+///
+/// Trả về true nếu có ít nhất một từ được thêm, kể cả khi người dùng tự đóng sheet.
+Future<bool> showAddWordBottomSheet(BuildContext context, {int? preSelectedTopicId, bool hideTopicSelector = false}) async {
+  var hasSaved = false;
+  final added = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
+    barrierColor: Colors.black.withValues(alpha: 0.65),
     backgroundColor: Colors.transparent,
     builder: (_) => BlocProvider(
       create: (_) => injector<AddWordBloc>(),
       child: _AddWordSheetContent(
         preSelectedTopicId: preSelectedTopicId,
         hideTopicSelector: hideTopicSelector,
+        onSaved: () => hasSaved = true,
       ),
     ),
   );
+  return hasSaved || added == true;
 }
 
 class _AddWordSheetContent extends StatefulWidget {
   final int? preSelectedTopicId;
   final bool hideTopicSelector;
+  final VoidCallback onSaved;
 
   const _AddWordSheetContent({
     this.preSelectedTopicId,
     this.hideTopicSelector = false,
+    required this.onSaved,
   });
 
   @override
@@ -42,168 +52,176 @@ class _AddWordSheetContent extends StatefulWidget {
 }
 
 class _AddWordSheetContentState extends State<_AddWordSheetContent> {
+  final FocusNode _wordFocusNode = FocusNode();
+  final FocusNode _meaningFocusNode = FocusNode();
+  final TextEditingController _wordController = TextEditingController();
+  final TextEditingController _meaningController = TextEditingController();
+
+  /// Đã bấm lưu khi còn thiếu ô: nhắc cho tới khi nhập đủ.
+  bool _showsMissing = false;
+
   @override
   void initState() {
     super.initState();
-    // Delay loading database topics until animation finishes to avoid stuttering transition
+    // Đợi bảng trượt lên xong mới đọc chủ đề và mở bàn phím để không bị giật
     Future.delayed(const Duration(milliseconds: 350), () {
       if (mounted) {
         context.read<AddWordBloc>().add(LoadTopicsEvent(preSelectedTopicId: widget.preSelectedTopicId));
+        if (!_meaningFocusNode.hasFocus) _wordFocusNode.requestFocus();
       }
     });
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return BlocListener<AddWordBloc, AddWordState>(
-      listenWhen: (prev, curr) => prev.status != curr.status,
-      listener: (context, state) {
-        if (state.status == AddWordStatus.success) {
-          Navigator.of(context).pop(true);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.wordAdded),
-              backgroundColor: const Color(0xFF6F3AE0),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-            ),
-          );
-        } else if (state.status == AddWordStatus.failure) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.failedToAddWord),
-              backgroundColor: Colors.redAccent,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-            ),
-          );
-        }
-      },
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A1235),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-            border: Border(
-              top: BorderSide(
-                color: Colors.white.withValues(alpha: 0.1),
-                width: 1,
-              ),
-            ),
-          ),
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(24.w, 12.h, 24.w, 24.h),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Drag handle
-                  Center(
-                    child: Container(
-                      width: 40.w,
-                      height: 4.h,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(2.r),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 16.h),
+  void dispose() {
+    _wordFocusNode.dispose();
+    _meaningFocusNode.dispose();
+    _wordController.dispose();
+    _meaningController.dispose();
+    super.dispose();
+  }
 
-                  // Title
-                  Center(
-                    child: Text(
-                      l10n.newWord,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22.sp,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 24.h),
+  void _submit(AddWordState state, {bool addAnother = false}) {
+    if (state.isValid) {
+      context.read<AddWordBloc>().add(SubmitWordEvent(addAnother: addAnother));
+      return;
+    }
+    setState(() => _showsMissing = true);
+    (state.word.trim().isEmpty ? _wordFocusNode : _meaningFocusNode).requestFocus();
+  }
 
-                  // Word input
-                  _buildTextField(
-                    context,
-                    hintText: l10n.enterWord,
-                    onChanged: (v) =>
-                        context.read<AddWordBloc>().add(UpdateWordEvent(v)),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r"[a-zA-Z\s\-\']")),
-                    ],
-                  ),
-                  SizedBox(height: 12.h),
-
-                  // Meaning input
-                  _buildTextField(
-                    context,
-                    hintText: l10n.meaningHint,
-                    onChanged: (v) =>
-                        context.read<AddWordBloc>().add(UpdateMeaningEvent(v)),
-                  ),
-                  SizedBox(height: 20.h),
-
-                  // Word Type section
-                  const WordTypeSection(),
-                  SizedBox(height: 20.h),
-
-                  // Topics section
-                  if (!widget.hideTopicSelector) ...[
-                    const TopicsSection(),
-                    SizedBox(height: 28.h),
-                  ] else
-                    SizedBox(height: 16.h),
-
-                  // Submit button
-                  const AddWordSubmitButton(),
-                  SizedBox(height: 8.h),
-                ],
-              ),
-            ),
-          ),
-        ),
+  void _onSuccess(BuildContext context, AddWordState state) {
+    HapticFeedback.lightImpact();
+    Navigator.of(context).pop(true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.wordAdded),
+        backgroundColor: context.palette.accentDeep,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12.r)),
       ),
     );
   }
 
-  Widget _buildTextField(
-    BuildContext context, {
-    required String hintText,
-    required ValueChanged<String> onChanged,
-    List<TextInputFormatter>? inputFormatters,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 1,
+  void _onSavedOne(BuildContext context, AddWordState state) {
+    HapticFeedback.lightImpact();
+    widget.onSaved();
+    setState(() => _showsMissing = false);
+    _wordController.clear();
+    _meaningController.clear();
+    _wordFocusNode.requestFocus();
+  }
+
+  String? _error(AddWordState state, AppLocalizations l10n) {
+    if (state.status == AddWordStatus.duplicate) return l10n.wordAlreadyExists;
+    if (state.status == AddWordStatus.failure) return l10n.failedToAddWord;
+    if (!_showsMissing || state.isValid) return null;
+    return state.word.trim().isEmpty ? l10n.wordMissing : l10n.meaningMissing;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final bloc = context.read<AddWordBloc>();
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<AddWordBloc, AddWordState>(
+          listenWhen: (prev, curr) => prev.status != curr.status && curr.status == AddWordStatus.success,
+          listener: _onSuccess,
         ),
+        BlocListener<AddWordBloc, AddWordState>(
+          listenWhen: (prev, curr) => prev.savedWords.length != curr.savedWords.length,
+          listener: _onSavedOne,
+        ),
+      ],
+      child: BlocBuilder<AddWordBloc, AddWordState>(
+        builder: (context, state) {
+          final details = state.lookupStatus == LookupStatus.found ? state.details : null;
+          final isBusy = state.status == AddWordStatus.submitting;
+          return WordSheet(
+            title: l10n.newWord,
+            notice: state.savedWords.isEmpty
+                ? null
+                : l10n.wordSavedInline(state.savedWords.last, state.savedWords.length),
+            error: _error(state, l10n),
+            buttons: [
+              SheetButton(
+                label: l10n.saveAndAddAnother,
+                isPrimary: false,
+                isReady: state.isValid,
+                isBusy: isBusy,
+                onPressed: () => _submit(state, addAnother: true),
+              ),
+              SheetButton(
+                label: l10n.addToWordy,
+                isReady: state.isValid,
+                isBusy: isBusy,
+                onPressed: () => _submit(state),
+              ),
+            ],
+            children: [
+              WordCard(
+                word: _wordController,
+                meaning: _meaningController,
+                wordFocus: _wordFocusNode,
+                meaningFocus: _meaningFocusNode,
+                onWordChanged: (v) => bloc.add(UpdateWordEvent(v)),
+                onMeaningChanged: (v) => bloc.add(UpdateMeaningEvent(v)),
+                onSuggestionPicked: (type) {
+                  if (type != null && state.selectedType == null) bloc.add(SelectWordTypeEvent(type));
+                },
+                type: state.selectedType,
+                status: _LookupLine(state),
+              ),
+              WordTypePicker(
+                selected: state.selectedType,
+                onSelected: (type) => bloc.add(SelectWordTypeEvent(type)),
+              ),
+              SenseList(
+                senses: details?.senses ?? const [],
+                selected: state.selectedType,
+                onSelected: (type) => bloc.add(SelectWordTypeEvent(type)),
+              ),
+              if (!widget.hideTopicSelector)
+                TopicPicker(
+                  topics: state.topics,
+                  selected: state.selectedTopicId,
+                  onSelected: (id) => bloc.add(SelectTopicEvent(id)),
+                  onCreate: (name) => bloc.add(AddNewTopicEvent(name)),
+                ),
+            ],
+          );
+        },
       ),
-      child: TextField(
-        onChanged: onChanged,
-        inputFormatters: inputFormatters,
-        style: TextStyle(color: Colors.white, fontSize: 16.sp),
-        decoration: InputDecoration(
-          hintText: hintText,
-          hintStyle: TextStyle(
-            color: Colors.white.withValues(alpha: 0.4),
-            fontSize: 16.sp,
-          ),
-          border: InputBorder.none,
-          contentPadding:
-              EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+    );
+  }
+}
+
+/// Phiên âm tra được, hoặc báo từ điển không có từ này.
+class _LookupLine extends StatelessWidget {
+  final AddWordState state;
+
+  const _LookupLine(this.state);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final palette = context.palette;
+    final ipa = state.details?.ipa ?? '';
+    final isFound = state.lookupStatus == LookupStatus.found;
+    final text = switch (state.lookupStatus) {
+      LookupStatus.none => l10n.autoDetailsHint,
+      LookupStatus.notFound => l10n.lookupNotFound,
+      LookupStatus.found => ipa,
+    };
+    return Semantics(
+      liveRegion: state.lookupStatus != LookupStatus.none,
+      child: Text(
+        text,
+        style: TextStyle(
+          color: isFound ? palette.positive : palette.ink.withValues(alpha: 0.7),
+          fontSize: isFound ? 15.sp : 13.sp,
+          fontWeight: isFound ? FontWeight.w600 : FontWeight.w400,
         ),
       ),
     );

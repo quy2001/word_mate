@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 
 class ButtonWidget extends StatelessWidget {
   final String title;
@@ -8,7 +9,7 @@ class ButtonWidget extends StatelessWidget {
   final Widget? iconAfter;
 
   final bool isOutline;
-  final Color primaryColor;
+  final Color? primaryColor;
 
   const ButtonWidget._({
     super.key,
@@ -17,7 +18,7 @@ class ButtonWidget extends StatelessWidget {
     this.iconBefore,
     this.iconAfter,
     this.isOutline = false,
-    this.primaryColor = const Color(0xFF9D63FF),
+    this.primaryColor,
   });
 
   factory ButtonWidget.primary({
@@ -43,7 +44,7 @@ class ButtonWidget extends StatelessWidget {
     VoidCallback? onPressed,
     Widget? iconBefore,
     Widget? iconAfter,
-    Color color = const Color(0xFF9D63FF),
+    Color? color,
   }) {
     return ButtonWidget._(
       key: key,
@@ -58,6 +59,7 @@ class ButtonWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = this.primaryColor ?? context.palette.accent;
     final bool isEnabled = onPressed != null;
     return GestureDetector(
       onTap: onPressed,
@@ -68,12 +70,12 @@ class ButtonWidget extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(isOutline ? 16.r : 30.r),
           color: isEnabled
-              ? (isOutline ? primaryColor.withValues(alpha: 0.15) : Colors.white.withValues(alpha: 0.15))
-              : Colors.white.withValues(alpha: 0.05),
+              ? (isOutline ? primaryColor.withValues(alpha: 0.15) : context.palette.ink.withValues(alpha: 0.15))
+              : context.palette.fill(0.05),
           border: Border.all(
             color: isEnabled
                 ? (isOutline ? primaryColor.withValues(alpha: 0.8) : primaryColor.withValues(alpha: 0.8))
-                : Colors.white.withValues(alpha: 0.1),
+                : context.palette.line(0.1),
             width: 1.5.w,
           ),
           boxShadow: (isEnabled && !isOutline)
@@ -97,8 +99,8 @@ class ButtonWidget extends StatelessWidget {
               title,
               style: TextStyle(
                 color: isEnabled
-                    ? Colors.white
-                    : Colors.white.withValues(alpha: 0.5),
+                    ? context.palette.ink
+                    : context.palette.ink.withValues(alpha: 0.5),
                 fontSize: 18.sp,
                 fontWeight: FontWeight.w600,
               ),

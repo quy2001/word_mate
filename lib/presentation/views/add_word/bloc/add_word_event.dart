@@ -50,4 +50,13 @@ class AddNewTopicEvent extends AddWordEvent {
   List<Object?> get props => [name];
 }
 
-class SubmitWordEvent extends AddWordEvent {}
+/// Người dùng đã ngừng gõ: tra từ điển cho từ đang nhập.
+class LookupWordEvent extends AddWordEvent {}
+
+class SubmitWordEvent extends AddWordEvent {
+  /// Lưu xong thì giữ bảng nhập để thêm từ tiếp theo.
+  final bool addAnother;
+  const SubmitWordEvent({this.addAnother = false});
+  @override
+  List<Object?> get props => [addAnother];
+}

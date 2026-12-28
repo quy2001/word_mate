@@ -1,10 +1,14 @@
 import 'package:word_mate/data/data_sources/local/card_dao.dart';
+import 'package:word_mate/domain/entities/review_snapshot.dart';
 import 'package:word_mate/domain/repositories/card_repository.dart';
 
 class CardRepositoryImpl implements CardRepository {
   final CardDao _dao;
 
-  CardRepositoryImpl(this._dao);
+  /// Gọi sau mỗi lượt ôn hoặc hoàn tác, khi số từ đã học có thể đổi.
+  final void Function()? onReviewed;
+
+  CardRepositoryImpl(this._dao, {this.onReviewed});
 
   @override
   Future<int> addCard({
@@ -35,6 +39,9 @@ class CardRepositoryImpl implements CardRepository {
   }
 
   @override
+  Future<int?> findTopicId(String name) => _dao.findTopicId(name);
+
+  @override
   Future<int> addTopic({required String name, String? colorHex}) {
     final nowTs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     return _dao.insertTopic({
@@ -47,6 +54,11 @@ class CardRepositoryImpl implements CardRepository {
   @override
   Future<List<Map<String, dynamic>>> getTopicsWithWordCount({String? searchQuery}) {
     return _dao.getTopicsWithWordCount(searchQuery: searchQuery);
+  }
+
+  @override
+  Future<int> updateTopic({required int topicId, required String name, required String colorHex}) {
+    return _dao.updateTopic(topicId, {'name': name, 'color_hex': colorHex});
   }
 
   @override
@@ -92,20 +104,51 @@ class CardRepositoryImpl implements CardRepository {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getDueForReviewCards({int limit = 50}) {
-    return _dao.getDueForReviewCards(limit: limit);
+  Future<List<Map<String, dynamic>>> getDueForReviewCards({int limit = 50, int extraNew = 0}) {
+    return _dao.getDueForReviewCards(limit: limit, extraNew: extraNew);
   }
 
   @override
-  Future<void> reviewCard({
+  Future<List<Map<String, dynamic>>> getPracticeCards({int? topicId, List<int>? cardIds, required int limit}) =>
+      _dao.getPracticeCards(topicId: topicId, cardIds: cardIds, limit: limit);
+
+  @override
+  Future<int> countDueCards() => _dao.countDueCards();
+
+  @override
+  Future<void> fillWordDetails(
+    int cardId, {
+    required String word,
+    required String ipa,
+    required String example,
+  }) {
+    return _dao.fillWordDetails(cardId,
+        word: word, ipa: ipa, example: example);
+  }
+
+  @override
+  Future<bool> cardExists({required String word, String? type, int? excludeCardId}) {
+    return _dao.cardExists(word: word, type: type, excludeCardId: excludeCardId);
+  }
+
+  @override
+  Future<void> undoReview(ReviewSnapshot snapshot) async {
+    await _dao.undoReview(snapshot);
+    onReviewed?.call();
+  }
+
+  @override
+  Future<ReviewSnapshot?> reviewCard({
     required int cardId,
     required int rating,
     int durationMs = 0,
-  }) {
-    return _dao.reviewCard(
+  }) async {
+    final snapshot = await _dao.reviewCard(
       cardId: cardId,
       rating: rating,
       durationMs: durationMs,
     );
+    onReviewed?.call();
+    return snapshot;
   }
 }

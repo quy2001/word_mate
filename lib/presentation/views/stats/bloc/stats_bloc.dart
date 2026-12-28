@@ -11,7 +11,7 @@ class StatsBloc extends Bloc<StatsEvent, StatsState> {
   }
 
   Future<void> _onLoadStats(LoadStatsEvent event, Emitter<StatsState> emit) async {
-    emit(state.copyWith(status: StatsStatus.loading));
+    if (state.status != StatsStatus.loaded) emit(state.copyWith(status: StatsStatus.loading));
     try {
       final stats = await _getStatsUseCase();
       emit(state.copyWith(
@@ -26,7 +26,7 @@ class StatsBloc extends Bloc<StatsEvent, StatsState> {
         dayStreak: stats['dayStreak'] as int,
       ));
     } catch (_) {
-      emit(state.copyWith(status: StatsStatus.error));
+      if (state.status != StatsStatus.loaded) emit(state.copyWith(status: StatsStatus.error));
     }
   }
 }

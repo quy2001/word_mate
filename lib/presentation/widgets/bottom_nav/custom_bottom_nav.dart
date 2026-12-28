@@ -1,7 +1,11 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/responsive/screen_fit.dart';
+import 'package:word_mate/presentation/motion/entrance.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/presentation/widgets/bottom_nav/bottom_nav_bloc.dart';
 import 'package:word_mate/presentation/widgets/bottom_nav/bottom_nav_event.dart';
 import 'package:word_mate/presentation/widgets/bottom_nav/bottom_nav_state.dart';
@@ -17,22 +21,30 @@ class CustomBottomNav extends StatelessWidget {
       builder: (context, state) {
         return Container(
           margin: EdgeInsets.only(left: 20.w, right: 20.w, bottom: 20.h),
+          constraints: BoxConstraints(maxWidth: ContentWidth.form.w),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(30.r),
             child: BackdropFilter(
+              // Thanh gần đặc thì không cần làm mờ nền; hiệu ứng này rất tốn khi cảnh chuyển động
+              enabled: !context.palette.style.hasScene,
               filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
               child: Container(
                 height: 70.h,
                 padding: EdgeInsets.symmetric(horizontal: 12.w),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
+                  color: context.palette.navBar,
                   borderRadius: BorderRadius.circular(30.r),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: context.palette.line(0.2),
                     width: 1.w,
                   ),
                 ),
-                child: Row(
+                child: LayoutBuilder(
+                  builder: (context, box) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _Marker(left: (box.maxWidth - 56.w) * state.selectedIndex / 4 + 18.w),
+                      Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _NavItem(icon: Icons.home_rounded, label: l10n.home, index: 0, currentIndex: state.selectedIndex),
@@ -41,6 +53,9 @@ class CustomBottomNav extends StatelessWidget {
                     _NavItem(icon: Icons.bar_chart_rounded, label: l10n.navStats, index: 3, currentIndex: state.selectedIndex),
                     _NavItem(icon: Icons.settings_rounded, label: l10n.settings, index: 4, currentIndex: state.selectedIndex),
                   ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -49,6 +64,32 @@ class CustomBottomNav extends StatelessWidget {
       },
     );
   }
+}
+
+/// Vạch sáng dưới mục đang chọn, trượt theo khi đổi mục.
+class _Marker extends StatelessWidget {
+  final double left;
+
+  const _Marker({required this.left});
+
+  @override
+  Widget build(BuildContext context) => AnimatedPositioned(
+        left: left,
+        bottom: 7.h,
+        width: 20.w,
+        height: 4.h,
+        duration: Duration(milliseconds: context.reduceMotion ? 0 : 380),
+        curve: Curves.easeOutCubic,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: context.palette.navMark,
+            borderRadius: BorderRadius.circular(2.r),
+            boxShadow: [
+              BoxShadow(color: context.palette.navMark.withValues(alpha: 0.6), blurRadius: 6, spreadRadius: 1),
+            ],
+          ),
+        ),
+      );
 }
 
 class _NavItem extends StatelessWidget {
@@ -70,49 +111,42 @@ class _NavItem extends StatelessWidget {
     
     return GestureDetector(
       onTap: () {
+        if (!isSelected) HapticFeedback.selectionClick();
         context.read<BottomNavBloc>().add(ChangeTabEvent(index));
       },
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
         width: 56.w,
+        // Chữ của máy đặt to thì thu lại cho vừa thanh
+        child: FittedBox(
+        fit: BoxFit.scaleDown,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              color: isSelected ? Colors.white : const Color(0xFF9E9E9E),
-              size: 24.sp,
+            AnimatedScale(
+              scale: isSelected ? 1.14 : 1,
+              duration: Duration(milliseconds: context.reduceMotion ? 0 : 380),
+              curve: Curves.easeOutBack,
+              child: Icon(
+                icon,
+                color: isSelected ? context.palette.ink : context.palette.navIcon,
+                size: 24.sp,
+              ),
             ),
             SizedBox(height: 2.h),
             Text(
               label,
               style: TextStyle(
-                color: isSelected ? Colors.white : const Color(0xFF9E9E9E),
-                fontSize: 10.sp,
+                color: isSelected ? context.palette.ink : context.palette.navLabel,
+                fontSize: 11.sp,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
-            SizedBox(height: 4.h),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: isSelected ? 20.w : 0,
-              height: 4.h,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFF9800), // Glowing orange indicator
-                borderRadius: BorderRadius.circular(2.r),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: const Color(0xFFFF9800).withValues(alpha: 0.6),
-                          blurRadius: 6,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : [],
-              ),
-            ),
+            // Chỗ của vạch đánh dấu
+            SizedBox(height: 8.h),
           ],
+        ),
         ),
       ),
     );

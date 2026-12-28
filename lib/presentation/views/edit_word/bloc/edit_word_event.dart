@@ -27,6 +27,13 @@ class UpdateEditMeaningTextEvent extends EditWordEvent {
   List<Object?> get props => [meaning];
 }
 
+class UpdateEditExampleEvent extends EditWordEvent {
+  final String example;
+  const UpdateEditExampleEvent(this.example);
+  @override
+  List<Object?> get props => [example];
+}
+
 class SelectEditWordTypeEvent extends EditWordEvent {
   final String type;
   const SelectEditWordTypeEvent(this.type);

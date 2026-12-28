@@ -1,5 +1,7 @@
-import 'dart:ui';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:word_mate/presentation/responsive/screen_fit.dart';
+import 'package:word_mate/presentation/motion/entrance.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
+import 'package:word_mate/core/utils/audio_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -11,7 +13,12 @@ import 'package:word_mate/presentation/views/topics/bloc/topic_words_bloc.dart';
 import 'package:word_mate/presentation/views/topics/bloc/topic_words_event.dart';
 import 'package:word_mate/presentation/views/topics/bloc/topic_words_state.dart';
 import 'package:word_mate/presentation/views/flash_card/flash_card_screen.dart';
+import 'package:word_mate/presentation/views/practice/practice_screen.dart';
+import 'package:word_mate/presentation/views/use_word/use_word_screen.dart';
 import 'package:word_mate/presentation/views/word_detail/word_detail_screen.dart';
+import 'package:word_mate/presentation/widgets/session/study_mode_tile.dart';
+import 'package:word_mate/presentation/widgets/circle_icon_button.dart';
+import 'package:word_mate/presentation/widgets/load_error_view.dart';
 import 'package:word_mate/presentation/widgets/register/gradient_background.dart';
 
 class TopicWordsScreen extends StatelessWidget {
@@ -52,13 +59,24 @@ class _TopicWordsScreenContent extends StatefulWidget {
 
 class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
   final TextEditingController _searchController = TextEditingController();
-  final AudioPlayer _audioPlayer = AudioPlayer();
 
   @override
   void dispose() {
     _searchController.dispose();
-    _audioPlayer.dispose();
     super.dispose();
+  }
+
+  Future<void> _study(BuildContext context, int? topicId) async {
+    final mode = await showStudyModes(context);
+    if (mode == null || !context.mounted) return;
+    await Navigator.of(context).push(switch (mode) {
+      StudyMode.exercises => PracticeScreen.route(topicId: topicId),
+      StudyMode.sentences => UseWordScreen.route(topicId: topicId),
+      StudyMode.flashCards => MaterialPageRoute<void>(
+          settings: const RouteSettings(name: FlashCardScreen.routeName),
+          builder: (_) => FlashCardScreen(topicId: topicId),
+        ),
+    });
   }
 
   @override
@@ -73,60 +91,52 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
             children: [
               // Custom Top App Bar
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 10.h),
+                padding: EdgeInsets.symmetric(horizontal: context.sidePadding(20.w, ContentWidth.grid), vertical: 10.h),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.start,
                   children: [
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        padding: EdgeInsets.all(10.w),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.05),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.1),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: Colors.white,
-                          size: 18.sp,
-                        ),
-                      ),
+                    CircleIconButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      tooltip: l10n.goBack,
+                      onPressed: () => Navigator.of(context).pop(),
                     ),
                     SizedBox(
                       width: 8.w,
                     ),
-                    Text(
-                      AppUtils.getLocalizedTopicName(
-                        topicId: widget.initialTopicId,
-                        rawName: widget.initialTopicName,
-                        l10n: l10n,
-                      ),
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22.sp,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.5,
+                    Expanded(
+                      child: Text(
+                        AppUtils.getLocalizedTopicName(
+                          topicId: widget.initialTopicId,
+                          rawName: widget.initialTopicName,
+                          l10n: l10n,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: context.palette.ink,
+                          fontSize: 22.sp,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                    Spacer(),
-                    InkWell(
-                      onTap: (){
-                        final currentTopicId = context.read<TopicWordsBloc>().state.selectedTopicId;
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => FlashCardScreen(topicId: currentTopicId),
-                          ),
-                        );
-                      },
-                      child: Icon(
-                        Icons.card_giftcard_outlined,
-                        color: Colors.white,
-                        size: 18.sp,
+                    SizedBox(width: 8.w),
+                    BlocBuilder<TopicWordsBloc, TopicWordsState>(
+                      builder: (context, state) => FilledButton.icon(
+                        onPressed: state.cards.isEmpty
+                            ? null
+                            : () => _study(context, state.selectedTopicId),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: context.palette.accentStrong,
+                          foregroundColor: context.palette.onAccent,
+                          disabledBackgroundColor: context.palette.fill(0.08),
+                          disabledForegroundColor: context.palette.ink.withValues(alpha: 0.4),
+                          padding: EdgeInsets.symmetric(horizontal: 16.w),
+                          minimumSize: const Size(0, 44),
+                        ),
+                        icon: Icon(Icons.style_rounded, size: 18.sp),
+                        label: Text(l10n.study, style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold)),
                       ),
-                    )
+                    ),
                   ],
                 ),
               ),
@@ -139,18 +149,18 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                     if (state.status == TopicWordsStatus.initial ||
                         (state.status == TopicWordsStatus.loading &&
                             state.topics.isEmpty)) {
-                      return const Center(
+                      return Center(
                         child:
-                            CircularProgressIndicator(color: Color(0xFF9D63FF)),
+                            CircularProgressIndicator(color: context.palette.accent),
                       );
                     }
 
                     if (state.status == TopicWordsStatus.error) {
-                      return Center(
-                        child: Text(
-                          l10n.failedToLoadVocab,
-                          style: const TextStyle(color: Colors.redAccent),
-                        ),
+                      return LoadErrorView(
+                        message: l10n.failedToLoadVocab,
+                        onRetry: () => context
+                            .read<TopicWordsBloc>()
+                            .add(InitTopicWordsEvent(initialTopicId: state.selectedTopicId)),
                       );
                     }
 
@@ -159,13 +169,13 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                       children: [
                         // Search bar & Words count info
                         Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 20.w),
+                          padding: EdgeInsets.symmetric(horizontal: context.sidePadding(20.w, ContentWidth.grid)),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.06),
+                              color: context.palette.fill(0.06),
                               borderRadius: BorderRadius.circular(30.r),
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.12),
+                                color: context.palette.line(0.12),
                                 width: 1,
                               ),
                             ),
@@ -174,14 +184,14 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                                 SizedBox(width: 16.w),
                                 Icon(
                                   Icons.assignment_outlined,
-                                  color: Colors.white.withValues(alpha: 0.4),
+                                  color: context.palette.ink.withValues(alpha: 0.4),
                                   size: 20.sp,
                                 ),
                                 SizedBox(width: 8.w),
                                 Text(
                                   l10n.wordsCount(state.cards.length),
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.6),
+                                    color: context.palette.ink.withValues(alpha: 0.6),
                                     fontSize: 14.sp,
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -196,12 +206,12 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                                           .add(SearchWordsEvent(val));
                                     },
                                     style: TextStyle(
-                                        color: Colors.white, fontSize: 16.sp),
+                                        color: context.palette.ink, fontSize: 16.sp),
                                     decoration: InputDecoration(
                                       hintText: l10n.searchWord,
                                       hintStyle: TextStyle(
                                         color:
-                                            Colors.white.withValues(alpha: 0.3),
+                                            context.palette.ink.withValues(alpha: 0.65),
                                         fontSize: 15.sp,
                                       ),
                                       border: InputBorder.none,
@@ -211,13 +221,13 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                                 Container(
                                   margin: EdgeInsets.all(4.w),
                                   padding: EdgeInsets.all(10.w),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF1A1235),
+                                  decoration: BoxDecoration(
+                                    color: context.palette.searchButton,
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
                                     Icons.search,
-                                    color: Colors.white,
+                                    color: context.palette.onAccent,
                                     size: 16.sp,
                                   ),
                                 ),
@@ -227,55 +237,23 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                         ),
                         SizedBox(height: 16.h),
 
-                        SizedBox(height: 16.h),
-
                         // Vocabulary Words cards list
                         Expanded(
                           child: state.cards.isEmpty
                               ? Center(
                                   child: Text(
-                                    l10n.noWordsFound,
+                                    state.searchQuery.trim().isEmpty
+                                        ? '${l10n.emptyTopicTitle}\n${l10n.emptyTopicMessage}'
+                                        : l10n.noWordsFound,
+                                    textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color:
-                                          Colors.white.withValues(alpha: 0.4),
+                                          context.palette.ink.withValues(alpha: 0.65),
                                       fontSize: 16.sp,
                                     ),
                                   ),
                                 )
-                              : ListView.separated(
-                                  physics: const BouncingScrollPhysics(),
-                                  padding: EdgeInsets.fromLTRB(
-                                      20.w, 4.h, 20.w, 80.h),
-                                  itemCount: state.cards.length,
-                                  separatorBuilder: (_, __) =>
-                                      SizedBox(height: 16.h),
-                                    itemBuilder: (context, index) {
-                                      final card = state.cards[index];
-                                      return _WordCard(
-                                        card: card,
-                                        onPlayAudio: () async {
-                                          final audioPath = card['audio_path'] as String? ?? '';
-                                          if (audioPath.isNotEmpty) {
-                                            try {
-                                              await _audioPlayer.play(UrlSource(audioPath));
-                                            } catch (e) {
-                                              if (context.mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(content: Text(l10n.cannotPlayAudio)),
-                                                );
-                                              }
-                                            }
-                                          } else {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                SnackBar(content: Text(l10n.noAudioData)),
-                                              );
-                                            }
-                                          }
-                                        },
-                                      );
-                                    },
-                                ),
+                              : _WordList(cards: state.cards),
                         ),
                       ],
                     );
@@ -290,6 +268,7 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
         builder: (context, state) {
           final currentTopicId = state.selectedTopicId;
           return FloatingActionButton(
+            tooltip: l10n.newWord,
             onPressed: () async {
               final result = await showAddWordBottomSheet(
                 context,
@@ -301,21 +280,21 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                 context.read<TopicWordsBloc>().add(RefreshWordsEvent());
               }
             },
-            backgroundColor: const Color(0xFF9D63FF),
+            backgroundColor: context.palette.accent,
             shape: const CircleBorder(),
             child: Container(
               width: 56.w,
               height: 56.w,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF9D63FF), Color(0xFF6F3AE0)],
+                gradient: LinearGradient(
+                  colors: [context.palette.accent, context.palette.accentDeep],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF9D63FF).withValues(alpha: 0.4),
+                    color: context.palette.accent.withValues(alpha: 0.4),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -323,13 +302,64 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
               ),
               child: Icon(
                 Icons.add,
-                color: Colors.white,
+                color: context.palette.onAccent,
                 size: 28.sp,
               ),
             ),
           );
         },
       ),
+    );
+  }
+}
+
+/// Danh sách từ, màn rộng thì chia hai hoặc ba cột.
+class _WordList extends StatelessWidget {
+  final List<Map<String, dynamic>> cards;
+
+  const _WordList({required this.cards});
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = context.columns(ContentWidth.grid, minWidth: 300);
+    final side = context.sidePadding(20.w, ContentWidth.grid);
+
+    Widget card(int index) {
+      final card = cards[index];
+      return Entrance(
+        index: index,
+        child: Pressable(
+          child: _WordCard(
+            card: card,
+            onPlayAudio: () => AudioHelper().playWord(
+              context,
+              word: card['word'] as String? ?? '',
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(side, 4.h, side, 80.h + MediaQuery.paddingOf(context).bottom),
+      itemCount: (cards.length / columns).ceil(),
+      separatorBuilder: (_, __) => SizedBox(height: 16.h),
+      itemBuilder: (_, row) {
+        if (columns == 1) return card(row);
+        final first = row * columns;
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = first; i < first + columns; i++) ...[
+                if (i > first) SizedBox(width: 16.w),
+                Expanded(child: i < cards.length ? card(i) : const SizedBox.shrink()),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -390,33 +420,30 @@ class _WordCard extends StatelessWidget {
     final createdAtTs = card['created_at'] as int? ?? 0;
 
     return GestureDetector(
-      onTap: () {
+      onTap: () async {
         final cardId = card['card_id'] as int?;
         if (cardId != null) {
-          Navigator.of(context).push(
+          final bloc = context.read<TopicWordsBloc>();
+          await Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => WordDetailScreen(cardId: cardId),
             ),
           );
+          // Từ có thể đã được sửa hoặc xoá ở màn chi tiết
+          if (!bloc.isClosed) bloc.add(RefreshWordsEvent());
         }
       },
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24.r),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12.0, sigmaY: 12.0),
-          child: Container(
+      child: Container(
             padding: EdgeInsets.all(20.w),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E163B).withValues(alpha: 0.3),
+              color: context.palette.tile,
               borderRadius: BorderRadius.circular(24.r),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.08),
+                color: context.palette.line(0.08),
                 width: 1.5,
               ),
             ),
-          child: Stack(
-            children: [
-              Column(
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Type and IPA row
@@ -428,13 +455,13 @@ class _WordCard extends StatelessWidget {
                               horizontal: 10.w, vertical: 4.h),
                           decoration: BoxDecoration(
                             color:
-                                const Color(0xFF9E5DF2).withValues(alpha: 0.2),
+                                context.palette.accentAlt.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8.r),
                           ),
                           child: Text(
                             AppUtils.getLocalizedWordType(type, l10n).toUpperCase(),
                             style: TextStyle(
-                              color: const Color(0xFF9E5DF2),
+                              color: context.palette.accentAlt,
                               fontSize: 11.sp,
                               fontWeight: FontWeight.bold,
                             ),
@@ -442,92 +469,65 @@ class _WordCard extends StatelessWidget {
                         ),
                         SizedBox(width: 8.w),
                       ],
-                      if (ipa.isNotEmpty)
-                        Text(
+                      Expanded(
+                        child: Text(
                           ipa,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: const Color(0xFF2FE3D6),
+                            color: context.palette.positive,
                             fontSize: 14.sp,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
+                      ),
+                      SizedBox(width: 8.w),
+                      Text(
+                        _formatTimeAgo(context, createdAtTs),
+                        style: TextStyle(
+                          color: context.palette.ink.withValues(alpha: 0.6),
+                          fontSize: 12.sp,
+                        ),
+                      ),
                     ],
                   ),
                   SizedBox(height: 12.h),
-                  // Word
-                  Text(
-                    word,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 22.sp,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 6.h),
-                  // Meaning
-                  Text(
-                    meaning,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.6),
-                      fontSize: 16.sp,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              word,
+                              style: TextStyle(
+                                color: context.palette.ink,
+                                fontSize: 22.sp,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(height: 6.h),
+                            Text(
+                              meaning,
+                              style: TextStyle(
+                                color: context.palette.ink.withValues(alpha: 0.7),
+                                fontSize: 16.sp,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: 8.w),
+                      CircleIconButton(
+                        icon: Icons.volume_up_rounded,
+                        tooltip: l10n.listen,
+                        onPressed: onPlayAudio,
+                      ),
+                    ],
                   ),
                 ],
               ),
-              // Interval Badge (top right)
-              Positioned(
-                top: 0,
-                right: 0,
-                child: Row(
-                  children: [
-                    Container(
-                      width: 6.w,
-                      height: 6.w,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFFB82E),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    SizedBox(width: 6.w),
-                    Text(
-                      _formatTimeAgo(context, createdAtTs),
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
-                        fontSize: 12.sp,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Audio Play button (bottom right)
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: GestureDetector(
-                  onTap: onPlayAudio,
-                  child: Container(
-                    padding: EdgeInsets.all(10.w),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        width: 1,
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.volume_up_rounded,
-                      color: Colors.white,
-                      size: 20.sp,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
-      ),
-    ),
-  );
+    );
   }
 }

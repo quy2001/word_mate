@@ -47,4 +47,30 @@ class AppSettingsRepositoryImpl implements AppSettingsRepository {
   Future<String?> getLocale() {
     return _dao.getSetting(Constants.keyLocale);
   }
+
+  @override
+  Future<void> saveAppStyle(String style) => _dao.saveSetting(Constants.keyAppStyle, style);
+
+  @override
+  Future<String?> getAppStyle() => _dao.getSetting(Constants.keyAppStyle);
+
+  static String _layoutKey(bool scene) =>
+      scene ? Constants.keyHomeLayoutScene : Constants.keyHomeLayoutClassic;
+
+  @override
+  Future<void> saveHomeLayout(String layout, {required bool scene}) =>
+      _dao.saveSetting(_layoutKey(scene), layout);
+
+  @override
+  Future<String?> getHomeLayout({required bool scene}) => _dao.getSetting(_layoutKey(scene));
+
+  @override
+  Future<void> saveReminderMinute(int? minute) {
+    return _dao.saveSetting(Constants.keyReminderMinute, minute?.toString() ?? '');
+  }
+
+  @override
+  Future<int?> getReminderMinute() async {
+    return int.tryParse(await _dao.getSetting(Constants.keyReminderMinute) ?? '');
+  }
 }

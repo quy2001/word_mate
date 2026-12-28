@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/responsive/screen_fit.dart';
+import 'package:word_mate/presentation/motion/entrance.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/common/index.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/presentation/views/topics/bloc/topics_bloc.dart';
@@ -10,6 +13,8 @@ import 'package:word_mate/presentation/views/topics/bloc/topics_event.dart';
 import 'package:word_mate/presentation/views/topics/bloc/topics_state.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_bloc.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_event.dart';
+import 'package:word_mate/presentation/widgets/add_word/sheet_error_text.dart';
+import 'package:word_mate/presentation/widgets/load_error_view.dart';
 import 'package:word_mate/presentation/widgets/topics/add_topic_card.dart';
 import 'package:word_mate/presentation/widgets/topics/topic_card.dart';
 import 'package:word_mate/presentation/widgets/topics/wiggle_wrapper.dart';
@@ -31,7 +36,10 @@ class _TopicsViewContent extends StatefulWidget {
 }
 
 class _TopicsViewContentState extends State<_TopicsViewContent> {
-  final TextEditingController _searchController = TextEditingController();
+  // TopicsBloc sống lâu hơn tab này nên phải hiện lại từ khoá đang lọc
+  late final TextEditingController _searchController = TextEditingController(
+    text: context.read<TopicsBloc>().state.searchQuery,
+  );
   bool _isDeleteMode = false;
 
   @override
@@ -53,7 +61,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
       },
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20.w),
+        padding: EdgeInsets.symmetric(horizontal: context.sidePadding(20.w, ContentWidth.grid)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -61,10 +69,10 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
           // Search Input
           Container(
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
+              color: context.palette.fill(0.06),
               borderRadius: BorderRadius.circular(30.r),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.12),
+                color: context.palette.line(0.12),
                 width: 1,
               ),
             ),
@@ -73,16 +81,16 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
               onChanged: (value) {
                 context.read<TopicsBloc>().add(SearchTopicsEvent(value));
               },
-              style: TextStyle(color: Colors.white, fontSize: 16.sp),
+              style: TextStyle(color: context.palette.ink, fontSize: 16.sp),
               decoration: InputDecoration(
                 hintText: l10n.searchTopics,
                 hintStyle: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.4),
+                  color: context.palette.ink.withValues(alpha: 0.65),
                   fontSize: 16.sp,
                 ),
                 prefixIcon: Icon(
                   Icons.search_rounded,
-                  color: Colors.white.withValues(alpha: 0.4),
+                  color: context.palette.ink.withValues(alpha: 0.4),
                   size: 20.sp,
                 ),
                 border: InputBorder.none,
@@ -97,25 +105,25 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
             child: BlocBuilder<TopicsBloc, TopicsState>(
               builder: (context, state) {
                 if (state.status == TopicsStatus.loading && state.topics.isEmpty) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF9D63FF)),
+                  return Center(
+                    child: CircularProgressIndicator(color: context.palette.accent),
                   );
                 }
 
                 if (state.status == TopicsStatus.error) {
-                  return Center(
-                    child: Text(
-                      l10n.failedToLoadTopics,
-                      style: const TextStyle(color: Colors.redAccent),
-                    ),
+                  return LoadErrorView(
+                    message: l10n.failedToLoadTopics,
+                    onRetry: () => context.read<TopicsBloc>().add(LoadTopicsEvent()),
                   );
                 }
 
                 final topicsCount = state.topics.length;
                 return GridView.builder(
                   physics: const BouncingScrollPhysics(),
+                  // Chừa chỗ cho thanh menu nổi che hàng cuối
+                  padding: EdgeInsets.only(bottom: 120.h),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
+                    crossAxisCount: context.columns(ContentWidth.grid, minWidth: 165, atLeast: 2),
                     mainAxisSpacing: 16.h,
                     crossAxisSpacing: 16.w,
                     childAspectRatio: 1.0,
@@ -123,8 +131,9 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                   itemCount: topicsCount + 1,
                   itemBuilder: (context, index) {
                     if (index == 0) {
-                      return AddTopicCard(
-                        onTap: () => _showAddTopicDialog(context),
+                      return Entrance(
+                        fade: false,
+                        child: Pressable(child: AddTopicCard(onTap: () => _showTopicDialog(context))),
                       );
                     }
 
@@ -142,13 +151,17 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                     final colorHex = topic['color_hex'] as String? ?? '#9E5DF2';
                     final themeColor = Color(int.parse(colorHex.replaceFirst('#', '0xFF')));
 
-                    return WiggleWrapper(
-                      animate: _isDeleteMode,
+                    return Entrance(
+                      index: index,
+                      fade: false,
+                      child: Pressable(
+                        child: WiggleWrapper(
+                      animate: _isDeleteMode && topicId != -1,
                       child: TopicCard(
                         name: name,
                         wordCount: wordCount,
                         themeColor: themeColor,
-                        isDeleteMode: _isDeleteMode,
+                        isDeleteMode: _isDeleteMode && topicId != -1,
                         onLongPress: () {
                           if (!_isDeleteMode) {
                             setState(() {
@@ -179,9 +192,20 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                             }
                           }
                         },
-                        onDelete: () {
+                        onEdit: topicId == -1
+                            ? null
+                            : () => _showTopicDialog(
+                                  context,
+                                  topicId: topicId,
+                                  rawName: rawName,
+                                  displayName: name,
+                                  colorHex: colorHex,
+                                ),
+                        onDelete: topicId == -1 ? null : () {
                           _showDeleteConfirmationDialog(context, topicId, name);
                         },
+                      ),
+                      ),
                       ),
                     );
                   },
@@ -189,7 +213,6 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
               },
             ),
           ),
-          SizedBox(height: 24.h),
         ],
       ),
     ),
@@ -201,9 +224,10 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
     final l10n = AppLocalizations.of(blocContext)!;
     showDialog(
       context: blocContext,
+      barrierColor: Colors.black.withValues(alpha: 0.65),
       builder: (dialogContext) => Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: EdgeInsets.symmetric(horizontal: 32.w),
+        insetPadding: EdgeInsets.symmetric(horizontal: context.sidePadding(32.w, ContentWidth.form)),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28.r),
           child: BackdropFilter(
@@ -211,14 +235,22 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
             child: Container(
               padding: EdgeInsets.all(24.w),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E163B).withValues(alpha: 0.85),
+                color: context.palette.sheet,
                 borderRadius: BorderRadius.circular(28.r),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  width: 1.5,
+                  color: context.palette.line(0.18),
+                  width: 1.2,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.5),
+                    blurRadius: 30,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-              child: Column(
+              child: SingleChildScrollView(
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -233,7 +265,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                       Text(
                         l10n.deleteTopic,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.palette.ink,
                           fontSize: 20.sp,
                           fontWeight: FontWeight.bold,
                         ),
@@ -244,7 +276,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                   Text(
                     l10n.deleteTopicConfirm(topicName),
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.7),
+                      color: context.palette.ink.withValues(alpha: 0.7),
                       fontSize: 14.sp,
                       height: 1.5,
                     ),
@@ -260,15 +292,15 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(16.r),
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.12),
+                                color: context.palette.line(0.12),
                               ),
-                              color: Colors.white.withValues(alpha: 0.02),
+                              color: context.palette.fill(0.02),
                             ),
                             child: Center(
                               child: Text(
                                 l10n.cancel,
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: context.palette.ink,
                                   fontSize: 15.sp,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -309,7 +341,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                               child: Text(
                                 l10n.delete,
                                 style: TextStyle(
-                                  color: Colors.white,
+                                  color: context.palette.onAccent,
                                   fontSize: 15.sp,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -322,6 +354,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                   ),
                 ],
               ),
+              ),
             ),
           ),
         ),
@@ -329,16 +362,26 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
     );
   }
 
-  void _showAddTopicDialog(BuildContext blocContext) {
+  /// Tạo chủ đề mới, hoặc sửa chủ đề nếu có [topicId].
+  void _showTopicDialog(
+    BuildContext blocContext, {
+    int? topicId,
+    String? rawName,
+    String? displayName,
+    String? colorHex,
+  }) {
+    final isEditing = topicId != null;
     final l10n = AppLocalizations.of(blocContext)!;
-    final controller = TextEditingController();
-    String selectedColorHex = '#9E5DF2'; // Default purple color
+    final controller = TextEditingController(text: displayName);
+    String selectedColorHex = colorHex ?? '#9E5DF2'; // Default purple color
+    bool isNameTaken = false;
 
     showDialog(
       context: blocContext,
+      barrierColor: Colors.black.withValues(alpha: 0.65),
       builder: (dialogContext) => Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: EdgeInsets.symmetric(horizontal: 24.w),
+        insetPadding: EdgeInsets.symmetric(horizontal: context.sidePadding(24.w, ContentWidth.form)),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28.r),
           child: BackdropFilter(
@@ -346,12 +389,19 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
             child: Container(
               padding: EdgeInsets.all(24.w),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E163B).withValues(alpha: 0.82),
+                color: context.palette.sheet,
                 borderRadius: BorderRadius.circular(28.r),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  width: 1.5,
+                  color: context.palette.line(0.18),
+                  width: 1.2,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.5),
+                    blurRadius: 30,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: StatefulBuilder(
                 builder: (context, setState) {
@@ -368,7 +418,8 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                     return Color(int.parse(hex.replaceFirst('#', '0xFF')));
                   }
 
-                  return Column(
+                  return SingleChildScrollView(
+                    child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -376,9 +427,9 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                       Row(
                         children: [
                           Text(
-                            l10n.newTopic,
+                            isEditing ? l10n.editTopic : l10n.newTopic,
                             style: TextStyle(
-                              color: Colors.white,
+                              color: context.palette.ink,
                               fontSize: 22.sp,
                               fontWeight: FontWeight.bold,
                             ),
@@ -396,7 +447,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                       Text(
                         l10n.topicName,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: context.palette.ink.withValues(alpha: 0.7),
                           fontSize: 14.sp,
                           fontWeight: FontWeight.w500,
                         ),
@@ -406,21 +457,24 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                       // Input Field
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.05),
+                          color: context.palette.fill(0.05),
                           borderRadius: BorderRadius.circular(16.r),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.12),
+                            color: context.palette.line(0.12),
                             width: 1,
                           ),
                         ),
                         child: TextField(
                           controller: controller,
                           autofocus: true,
-                          style: TextStyle(color: Colors.white, fontSize: 16.sp),
+                          onChanged: (_) {
+                            if (isNameTaken) setState(() => isNameTaken = false);
+                          },
+                          style: TextStyle(color: context.palette.ink, fontSize: 16.sp),
                           decoration: InputDecoration(
                             hintText: l10n.topicNameHint,
                             hintStyle: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.35),
+                              color: context.palette.ink.withValues(alpha: 0.65),
                               fontSize: 15.sp,
                             ),
                             border: InputBorder.none,
@@ -431,13 +485,18 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                           ),
                         ),
                       ),
+                      if (isNameTaken)
+                        Padding(
+                          padding: EdgeInsets.only(top: 8.h),
+                          child: SheetErrorText(l10n.topicNameTaken),
+                        ),
                       SizedBox(height: 20.h),
 
                       // Label Color Picker
                       Text(
                         l10n.chooseThemeColor,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: context.palette.ink.withValues(alpha: 0.7),
                           fontSize: 14.sp,
                           fontWeight: FontWeight.w500,
                         ),
@@ -448,7 +507,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: colorsHex.map((hex) {
-                          final isSelected = selectedColorHex == hex;
+                          final isSelected = selectedColorHex.toUpperCase() == hex;
                           final color = hexToColor(hex);
                           return GestureDetector(
                             onTap: () {
@@ -462,7 +521,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: isSelected
-                                    ? Border.all(color: Colors.white, width: 2.w)
+                                    ? Border.all(color: context.palette.ink, width: 2.w)
                                     : null,
                               ),
                               padding: isSelected
@@ -491,15 +550,15 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(16.r),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.12),
+                                    color: context.palette.line(0.12),
                                   ),
-                                  color: Colors.white.withValues(alpha: 0.02),
+                                  color: context.palette.fill(0.02),
                                 ),
                                 child: Center(
                                   child: Text(
                                     l10n.cancel,
                                     style: TextStyle(
-                                      color: Colors.white,
+                                      color: context.palette.ink,
                                       fontSize: 16.sp,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -511,13 +570,29 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                           SizedBox(width: 16.w),
                           Expanded(
                             child: GestureDetector(
-                              onTap: () {
-                                if (controller.text.trim().isNotEmpty) {
-                                  blocContext.read<TopicsBloc>().add(
-                                        AddTopicEvent(
-                                          controller.text.trim(),
-                                          colorHex: selectedColorHex,
-                                        ),
+                              onTap: () async {
+                                final name = controller.text.trim();
+                                if (name.isNotEmpty) {
+                                  final bloc = blocContext.read<TopicsBloc>();
+                                  if (name != displayName &&
+                                      await bloc.isNameTaken(name, exceptId: topicId)) {
+                                    if (context.mounted) setState(() => isNameTaken = true);
+                                    return;
+                                  }
+                                  if (!dialogContext.mounted) return;
+                                  bloc.add(
+                                        isEditing
+                                            ? UpdateTopicEvent(
+                                                topicId,
+                                                // Tên không đổi thì giữ tên gốc để
+                                                // chủ đề mặc định vẫn được dịch
+                                                name == displayName ? rawName! : name,
+                                                colorHex: selectedColorHex,
+                                              )
+                                            : AddTopicEvent(
+                                                name,
+                                                colorHex: selectedColorHex,
+                                              ),
                                       );
                                   Navigator.of(dialogContext).pop();
                                 }
@@ -526,15 +601,15 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                                 padding: EdgeInsets.symmetric(vertical: 14.h),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(16.r),
-                                  gradient: const LinearGradient(
+                                  gradient: LinearGradient(
                                     colors: [
-                                      Color(0xFF8C71F2),
-                                      Color(0xFF6C5DD3),
+                                      context.palette.dialogButtonColors.first,
+                                      context.palette.dialogButtonColors.last,
                                     ],
                                   ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF6C5DD3)
+                                      color: context.palette.dialogButtonColors.last
                                           .withValues(alpha: 0.3),
                                       blurRadius: 10,
                                       offset: const Offset(0, 4),
@@ -543,9 +618,9 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                                 ),
                                 child: Center(
                                   child: Text(
-                                    l10n.createTopic,
+                                    isEditing ? l10n.save : l10n.createTopic,
                                     style: TextStyle(
-                                      color: Colors.white,
+                                      color: context.palette.onAccent,
                                       fontSize: 16.sp,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -557,6 +632,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                         ],
                       ),
                     ],
+                  ),
                   );
                 },
               ),

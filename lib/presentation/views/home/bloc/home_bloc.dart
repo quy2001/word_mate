@@ -11,7 +11,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   Future<void> _onLoadHomeData(LoadHomeDataEvent event, Emitter<HomeState> emit) async {
-    emit(state.copyWith(status: HomeStatus.loading));
+    // Đã có dữ liệu thì làm mới ngầm, không nháy lại khung chờ
+    if (state.status != HomeStatus.loaded) {
+      emit(state.copyWith(status: HomeStatus.loading));
+    }
     try {
       final data = await _getHomeDataUseCase();
       emit(state.copyWith(
@@ -20,13 +23,19 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         avatarPath: data.avatarPath,
         dailyGoal: data.dailyGoal,
         todayLearnedCount: data.todayLearnedCount,
+        learnedWords: data.learnedWords,
         dayStreak: data.dayStreak,
         totalWordsSaved: data.totalWordsSaved,
         dueForReviewWords: data.dueForReviewWords,
+        dueForReviewCount: data.dueForReviewCount,
+        newWordsToday: data.newWordsToday,
+        laterNewWords: data.laterNewWords,
         topics: data.topics,
+        activity: data.activity,
       ));
     } catch (_) {
-      emit(state.copyWith(status: HomeStatus.error));
+      // Làm mới lỗi thì giữ dữ liệu đang hiện
+      if (state.status != HomeStatus.loaded) emit(state.copyWith(status: HomeStatus.error));
     }
   }
 }

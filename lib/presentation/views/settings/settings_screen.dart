@@ -2,17 +2,24 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/responsive/screen_fit.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
+import 'package:word_mate/common/index.dart';
 import 'package:word_mate/domain/repositories/app_settings_repository.dart';
 import 'package:word_mate/domain/usecases/save_daily_goal_usecase.dart';
 import 'package:word_mate/domain/usecases/save_user_profile_usecase.dart';
 import 'package:word_mate/gen/assets.gen.dart';
 import 'package:word_mate/injector.dart';
+import 'package:word_mate/presentation/home_widget/home_widget_sync.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_bloc.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_event.dart';
-import 'package:word_mate/presentation/views/settings/bloc/locale_bloc.dart';
-import 'package:word_mate/presentation/views/settings/bloc/locale_event.dart';
-import 'package:word_mate/presentation/views/settings/bloc/locale_state.dart';
+import 'package:word_mate/presentation/widgets/settings/backup_section.dart';
+import 'package:word_mate/presentation/theme/style_labels.dart';
+import 'package:word_mate/presentation/views/appearance/appearance_screen.dart';
+import 'package:word_mate/presentation/widgets/settings/language_menu.dart';
+import 'package:word_mate/presentation/widgets/settings/reminder_section.dart';
+import 'package:word_mate/presentation/widgets/settings/settings_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -22,7 +29,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  String _nickname = 'Learner';
+  String _nickname = '';
   String _avatarPath = Assets.images.fox.path;
   int _dailyGoal = 10;
 
@@ -48,7 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final goal = await repo.getDailyGoal();
     if (mounted) {
       setState(() {
-        _nickname = nickname ?? 'Learner';
+        _nickname = nickname ?? '';
         _avatarPath = avatar ?? Assets.images.fox.path;
         _dailyGoal = goal ?? 10;
       });
@@ -56,9 +63,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _updateGoal(int newGoal) async {
-    if (newGoal < 1 || newGoal > 100) return;
+    if (newGoal < 1 || newGoal > Constants.maxDailyGoal) return;
     setState(() => _dailyGoal = newGoal);
     await injector<SaveDailyGoalUseCase>()(SaveDailyGoalParams(goal: newGoal));
+    injector<HomeWidgetSync>().syncSoon();
     if (mounted) {
       try {
         context.read<HomeBloc>().add(LoadHomeDataEvent());
@@ -74,6 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      barrierColor: Colors.black.withValues(alpha: 0.65),
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
@@ -84,14 +93,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Container(
               padding: EdgeInsets.all(24.w),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1235),
+                color: context.palette.sheet,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
                 border: Border(
                   top: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.1),
-                    width: 1,
+                    color: context.palette.line(0.18),
+                    width: 1.2,
                   ),
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.5),
+                    blurRadius: 30,
+                    offset: const Offset(0, -6),
+                  ),
+                ],
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -101,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       width: 40.w,
                       height: 4.h,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.3),
+                        color: context.palette.fill(0.3),
                         borderRadius: BorderRadius.circular(2.r),
                       ),
                     ),
@@ -109,7 +125,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       l10n.chooseAvatar,
                       style: TextStyle(
-                        color: Colors.white,
+                        color: context.palette.ink,
                         fontSize: 18.sp,
                         fontWeight: FontWeight.bold,
                       ),
@@ -130,12 +146,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: isSel
-                                  ? const Color(0xFF9D63FF).withValues(alpha: 0.25)
-                                  : Colors.white.withValues(alpha: 0.05),
+                                  ? context.palette.accent.withValues(alpha: 0.25)
+                                  : context.palette.fill(0.05),
                               border: Border.all(
                                 color: isSel
-                                    ? const Color(0xFF9D63FF)
-                                    : Colors.white.withValues(alpha: 0.15),
+                                    ? context.palette.accent
+                                    : context.palette.line(0.15),
                                 width: isSel ? 2 : 1,
                               ),
                             ),
@@ -147,19 +163,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SizedBox(height: 24.h),
                     TextField(
                       controller: textController,
-                      style: TextStyle(color: Colors.white, fontSize: 16.sp),
+                      style: TextStyle(color: context.palette.ink, fontSize: 16.sp),
                       decoration: InputDecoration(
                         hintText: l10n.nicknameHint,
                         hintStyle: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.4),
+                          color: context.palette.ink.withValues(alpha: 0.65),
                           fontSize: 15.sp,
                         ),
                         filled: true,
-                        fillColor: Colors.white.withValues(alpha: 0.06),
+                        fillColor: context.palette.fill(0.06),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16.r),
                           borderSide: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.15),
+                            color: context.palette.line(0.15),
                           ),
                         ),
                       ),
@@ -190,16 +206,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         width: double.infinity,
                         height: 48.h,
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF9D63FF), Color(0xFF6F3AE0)],
+                          gradient: LinearGradient(
+                            colors: [context.palette.accent, context.palette.accentDeep],
                           ),
                           borderRadius: BorderRadius.circular(24.r),
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          l10n.add,
+                          l10n.save,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.palette.onAccent,
                             fontSize: 16.sp,
                             fontWeight: FontWeight.bold,
                           ),
@@ -223,20 +239,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20.w),
+        padding: EdgeInsets.symmetric(horizontal: context.sidePadding(20.w, ContentWidth.page)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(height: 16.h),
 
             // Header
-            Text(
-              l10n.settings,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 28.sp,
-                fontWeight: FontWeight.bold,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.settings,
+                    style: TextStyle(
+                      color: context.palette.ink,
+                      fontSize: 28.sp,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                SizedBox(width: 12.w),
+                const LanguageMenu(),
+              ],
             ),
             SizedBox(height: 24.h),
 
@@ -246,10 +270,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
+                color: context.palette.card(0.06),
                 borderRadius: BorderRadius.circular(20.r),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.1),
+                  color: context.palette.line(0.1),
                 ),
               ),
               child: Row(
@@ -260,9 +284,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     padding: EdgeInsets.all(6.w),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF9D63FF).withValues(alpha: 0.2),
+                      color: context.palette.accent.withValues(alpha: 0.2),
                       border: Border.all(
-                        color: const Color(0xFF9D63FF),
+                        color: context.palette.accent,
                         width: 1.5,
                       ),
                     ),
@@ -274,9 +298,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _nickname,
+                          _nickname.isEmpty ? l10n.defaultNickname : _nickname,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.palette.ink,
                             fontSize: 18.sp,
                             fontWeight: FontWeight.bold,
                           ),
@@ -285,7 +309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Text(
                           l10n.wordMateLearner,
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.5),
+                            color: context.palette.ink.withValues(alpha: 0.65),
                             fontSize: 12.sp,
                           ),
                         ),
@@ -293,11 +317,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   IconButton(
-                    icon: Icon(Icons.edit_rounded, color: const Color(0xFF9D63FF), size: 22.sp),
+                    icon: Icon(Icons.edit_rounded, color: context.palette.accentInk, size: 22.sp),
+                    tooltip: l10n.edit,
                     onPressed: _showEditProfileBottomSheet,
                   ),
                 ],
               ),
+            ),
+            SizedBox(height: 24.h),
+
+            // Giao diện
+            _buildSectionTitle(l10n.styleSection),
+            SizedBox(height: 12.h),
+            SettingsCard(
+              children: [
+                SettingsRow(
+                  icon: Icons.palette_outlined,
+                  title: l10n.appearance,
+                  subtitle: context.palette.style.label(l10n),
+                  onTap: () => AppearanceScreen.open(context),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: context.palette.ink.withValues(alpha: 0.6),
+                    size: 24.sp,
+                  ),
+                ),
+              ],
             ),
             SizedBox(height: 24.h),
 
@@ -307,10 +352,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: EdgeInsets.all(16.w),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
+                color: context.palette.card(0.06),
                 borderRadius: BorderRadius.circular(20.r),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.1),
+                  color: context.palette.line(0.1),
                 ),
               ),
               child: Column(
@@ -319,24 +364,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        l10n.targetWordsPerDay,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15.sp,
-                          fontWeight: FontWeight.w600,
+                      Flexible(
+                        child: Text(
+                          l10n.targetWordsPerDay,
+                          style: TextStyle(
+                            color: context.palette.ink,
+                            fontSize: 15.sp,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       Container(
                         padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF9D63FF).withValues(alpha: 0.2),
+                          color: context.palette.accent.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(16.r),
                         ),
                         child: Text(
-                          '$_dailyGoal ${l10n.wordsPerDay}',
+                          '$_dailyGoal ${l10n.wordsPerDay(_dailyGoal)}',
                           style: TextStyle(
-                            color: const Color(0xFF9D63FF),
+                            color: context.palette.accentInk,
                             fontSize: 13.sp,
                             fontWeight: FontWeight.bold,
                           ),
@@ -344,30 +391,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ],
                   ),
+                  SizedBox(height: 6.h),
+                  Text(
+                    l10n.dailyGoalHint,
+                    style: TextStyle(
+                      color: context.palette.ink.withValues(alpha: 0.65),
+                      fontSize: 13.sp,
+                    ),
+                  ),
                   SizedBox(height: 14.h),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [5, 10, 15, 20, 25].map((g) {
+                  Wrap(
+                    spacing: 10.w,
+                    runSpacing: 10.h,
+                    // Mục tiêu tự chỉnh (vd 35) vẫn hiện trong danh sách
+                    children: ({...Constants.dailyGoalOptions, _dailyGoal}.toList()..sort()).map((g) {
                       final isSelected = g == _dailyGoal;
                       return GestureDetector(
                         onTap: () => _updateGoal(g),
                         child: Container(
-                          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 8.h),
+                          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 11.h),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? const Color(0xFF9D63FF)
-                                : Colors.white.withValues(alpha: 0.08),
+                                ? context.palette.accent
+                                : context.palette.fill(0.08),
                             borderRadius: BorderRadius.circular(14.r),
                             border: Border.all(
                               color: isSelected
-                                  ? const Color(0xFF9D63FF)
-                                  : Colors.white.withValues(alpha: 0.12),
+                                  ? context.palette.accent
+                                  : context.palette.line(0.12),
                             ),
                           ),
                           child: Text(
                             '$g',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: isSelected ? context.palette.onAccent : context.palette.ink,
                               fontSize: 14.sp,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                             ),
@@ -381,50 +438,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             SizedBox(height: 24.h),
 
-            // Language Section
-            _buildSectionTitle(l10n.appLanguage),
-            SizedBox(height: 8.h),
-            Text(
-              l10n.chooseLanguage,
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.5),
-                fontSize: 13.sp,
+            const ReminderSection(),
+            SizedBox(height: 24.h),
+
+            _buildSectionTitle(l10n.yourData),
+            SizedBox(height: 12.h),
+            const BackupSection(),
+            SizedBox(height: 16.h),
+            TextButton(
+              onPressed: () => showLicensePage(context: context, applicationName: 'Word Mate'),
+              child: Text(
+                l10n.dictionarySource,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.palette.ink.withValues(alpha: 0.7), fontSize: 12.sp),
               ),
             ),
-            SizedBox(height: 16.h),
-
-            BlocBuilder<LocaleBloc, LocaleState>(
-              builder: (context, state) {
-                return Column(
-                  children: [
-                    _LanguageOption(
-                      flag: '🇺🇸',
-                      languageName: l10n.english,
-                      subtitle: 'English',
-                      isSelected: state.locale.languageCode == 'en',
-                      onTap: () {
-                        context
-                            .read<LocaleBloc>()
-                            .add(ChangeLocaleEvent(const Locale('en')));
-                      },
-                    ),
-                    SizedBox(height: 12.h),
-                    _LanguageOption(
-                      flag: '🇻🇳',
-                      languageName: l10n.vietnamese,
-                      subtitle: 'Tiếng Việt',
-                      isSelected: state.locale.languageCode == 'vi',
-                      onTap: () {
-                        context
-                            .read<LocaleBloc>()
-                            .add(ChangeLocaleEvent(const Locale('vi')));
-                      },
-                    ),
-                  ],
-                );
-              },
-            ),
-
             SizedBox(height: 120.h),
           ],
         ),
@@ -439,8 +467,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           width: 4.w,
           height: 20.h,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF9D63FF), Color(0xFF6F3AE0)],
+            gradient: LinearGradient(
+              colors: [context.palette.accent, context.palette.accentDeep],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -448,121 +476,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         SizedBox(width: 10.w),
-        Text(
+        Expanded(
+          child: Text(
           title,
           style: TextStyle(
-            color: Colors.white,
+            color: context.palette.ink,
             fontSize: 18.sp,
             fontWeight: FontWeight.w700,
           ),
         ),
+        ),
       ],
-    );
-  }
-}
-
-class _LanguageOption extends StatelessWidget {
-  final String flag;
-  final String languageName;
-  final String subtitle;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _LanguageOption({
-    required this.flag,
-    required this.languageName,
-    required this.subtitle,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0xFF6F3AE0).withValues(alpha: 0.15)
-              : Colors.white.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(20.r),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFF9D63FF).withValues(alpha: 0.6)
-                : Colors.white.withValues(alpha: 0.1),
-            width: isSelected ? 1.5 : 1,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFF9D63FF).withValues(alpha: 0.15),
-                    blurRadius: 12,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          children: [
-            Text(
-              flag,
-              style: TextStyle(fontSize: 28.sp),
-            ),
-            SizedBox(width: 16.w),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    languageName,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(height: 2.h),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.4),
-                      fontSize: 13.sp,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              width: 24.w,
-              height: 24.w,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected
-                      ? const Color(0xFF9D63FF)
-                      : Colors.white.withValues(alpha: 0.3),
-                  width: 2,
-                ),
-                gradient: isSelected
-                    ? const LinearGradient(
-                        colors: [Color(0xFF9D63FF), Color(0xFF6F3AE0)],
-                      )
-                    : null,
-              ),
-              child: isSelected
-                  ? Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 14.sp,
-                    )
-                  : null,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

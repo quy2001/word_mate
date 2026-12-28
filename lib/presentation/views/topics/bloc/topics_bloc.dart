@@ -15,7 +15,14 @@ class TopicsBloc extends Bloc<TopicsEvent, TopicsState> {
     on<LoadTopicsEvent>(_onLoadTopics);
     on<SearchTopicsEvent>(_onSearchTopics);
     on<AddTopicEvent>(_onAddTopic);
+    on<UpdateTopicEvent>(_onUpdateTopic);
     on<DeleteTopicEvent>(_onDeleteTopic);
+  }
+
+  /// Tên đã thuộc về một chủ đề khác [exceptId].
+  Future<bool> isNameTaken(String name, {int? exceptId}) async {
+    final id = await _cardRepository.findTopicId(name);
+    return id != null && id != exceptId;
   }
 
   Future<void> _onLoadTopics(
@@ -64,6 +71,24 @@ class TopicsBloc extends Bloc<TopicsEvent, TopicsState> {
       }
     } catch (_) {
       // Ignore adding topic error
+    }
+  }
+
+  Future<void> _onUpdateTopic(
+      UpdateTopicEvent event, Emitter<TopicsState> emit) async {
+    if (event.name.trim().isEmpty) return;
+    try {
+      await _cardRepository.updateTopic(
+        topicId: event.topicId,
+        name: event.name.trim(),
+        colorHex: event.colorHex,
+      );
+      final result = await _getTopicsUseCase(state.searchQuery);
+      if (result is DataSuccess) {
+        emit(state.copyWith(status: TopicsStatus.loaded, topics: result.data));
+      }
+    } catch (e, stackTrace) {
+      addError(e, stackTrace);
     }
   }
 

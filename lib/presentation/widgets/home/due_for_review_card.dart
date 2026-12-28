@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
+import 'package:word_mate/presentation/widgets/home/home_primary_button.dart';
 
 class DueForReviewCard extends StatelessWidget {
   final List<Map<String, dynamic>> words;
+  final int totalCount;
+  final int laterNewWords;
   final VoidCallback? onStartReview;
+  final VoidCallback? onLearnMore;
 
   const DueForReviewCard({
     super.key,
     required this.words,
+    required this.totalCount,
+    this.laterNewWords = 0,
     this.onStartReview,
+    this.onLearnMore,
   });
 
   @override
@@ -19,10 +27,10 @@ class DueForReviewCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: context.palette.card(0.08),
         borderRadius: BorderRadius.circular(20.r),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
+          color: context.palette.line(0.12),
         ),
       ),
       child: Column(
@@ -31,25 +39,25 @@ class DueForReviewCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
+              Flexible(child: Text(
                 l10n.dueForReview,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.palette.ink,
                   fontSize: 17.sp,
                   fontWeight: FontWeight.bold,
                 ),
-              ),
-              Container(
+              )),
+              if (totalCount > 0) Container(
                 padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFF6B6B).withValues(alpha: 0.2),
+                  color: context.palette.badge.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: Text(
-                  l10n.wordsPending(words.length),
+                  l10n.wordsPending(totalCount),
                   style: TextStyle(
-                    color: const Color(0xFFFF6B6B),
-                    fontSize: 11.sp,
+                    color: context.palette.badgeText,
+                    fontSize: 12.sp,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -64,7 +72,7 @@ class DueForReviewCard extends StatelessWidget {
                 child: Text(
                   l10n.noWordsDue,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.6),
+                    color: context.palette.ink.withValues(alpha: 0.6),
                     fontSize: 14.sp,
                   ),
                 ),
@@ -78,10 +86,10 @@ class DueForReviewCard extends StatelessWidget {
                 return Container(
                   padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.06),
+                    color: context.palette.fill(0.06),
                     borderRadius: BorderRadius.circular(14.r),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.1),
+                      color: context.palette.line(0.1),
                     ),
                   ),
                   child: Column(
@@ -91,55 +99,52 @@ class DueForReviewCard extends StatelessWidget {
                       Text(
                         (word['word'] as String?) ?? '',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: context.palette.ink,
                           fontSize: 14.sp,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                      if ((word['ipa'] as String? ?? '').isNotEmpty) ...[
                       SizedBox(height: 2.h),
                       Text(
                         (word['ipa'] as String?) ?? '',
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.5),
+                          color: context.palette.ink.withValues(alpha: 0.65),
                           fontSize: 12.sp,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
+                      ],
                     ],
                   ),
                 );
               }).toList(),
             ),
-          SizedBox(height: 16.h),
-          GestureDetector(
-            onTap: words.isNotEmpty ? onStartReview : null,
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(vertical: 14.h),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(30.r),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.15),
+          if (words.isNotEmpty) ...[
+            SizedBox(height: 16.h),
+            HomePrimaryButton(
+              label: l10n.startReview,
+              icon: Icons.play_arrow_rounded,
+              onPressed: onStartReview,
+            ),
+          ],
+          if (laterNewWords > 0) ...[
+            SizedBox(height: 12.h),
+            Text(
+              l10n.newWordsLater(laterNewWords),
+              style: TextStyle(color: context.palette.ink.withValues(alpha: 0.7), fontSize: 13.sp),
+            ),
+            // Còn từ cần ôn thì ưu tiên ôn trước, chưa mời học thêm
+            if (words.isEmpty)
+              Padding(
+                padding: EdgeInsets.only(top: 12.h),
+                child: HomePrimaryButton(
+                  label: l10n.learnMoreNew,
+                  icon: Icons.add_circle_outline_rounded,
+                  onPressed: onLearnMore,
                 ),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    l10n.startReview,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(width: 8.w),
-                  Icon(Icons.arrow_forward, color: Colors.white, size: 18.sp),
-                ],
-              ),
-            ),
-          ),
+          ],
         ],
       ),
     );

@@ -43,3 +43,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Khoá và cấu hình bí mật
+.env
+.env.*
+GoogleService-Info.plist
+*.p8
+*.p12
+*.mobileprovision

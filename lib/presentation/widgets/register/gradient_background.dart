@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 
 class GradientBackground extends StatelessWidget {
   final Widget child;
@@ -7,20 +9,22 @@ class GradientBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.expand(
+    final palette = context.palette;
+    // Giờ, pin, sóng trên thanh trạng thái phải tương phản với nền
+    final overlay = palette.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlay.copyWith(statusBarColor: Colors.transparent),
+      child: SizedBox.expand(
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              Color(0xFF2C1B4D), // Deep purple
-              Color(0xFF1B2B4D), // Dark blue
-              Color(0xFF0F4A5E), // Teal/Navy mix
-            ],
+            colors: palette.background,
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),
         ),
         child: child,
+      ),
       ),
     );
   }

@@ -8,12 +8,23 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// Khoá ký bản phát hành: chép android/key.properties.example thành
+// android/key.properties rồi điền thông tin. Không commit file này.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+def hasReleaseKey = keystorePropertiesFile.exists()
+if (hasReleaseKey) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace = "com.example.word_mate"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications cần tối thiểu 37
+    compileSdk = Math.max(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        coreLibraryDesugaringEnabled true
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
@@ -33,11 +44,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            release {
+                keyAlias = keystoreProperties["keyAlias"]
+                keyPassword = keystoreProperties["keyPassword"]
+                storeFile = rootProject.file(keystoreProperties["storeFile"])
+                storePassword = keystoreProperties["storePassword"]
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // Chưa có key.properties thì ký tạm bằng khoá debug để chạy thử;
+            // bản đó không đưa lên Google Play được.
+            signingConfig = hasReleaseKey ? signingConfigs.release : signingConfigs.debug
         }
     }
 }
@@ -47,6 +69,8 @@ flutter {
 }
 
 dependencies {
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
+
     // Import the Firebase BoM
     implementation platform('com.google.firebase:firebase-bom:35.2.0')
 

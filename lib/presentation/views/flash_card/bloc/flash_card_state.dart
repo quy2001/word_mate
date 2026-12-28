@@ -9,12 +9,16 @@ class FlashCardState extends Equatable {
   final bool isFlipped;
   final List<bool> swipeHistory;
 
+  /// Số từ vẫn cần ôn sau khi xong phiên này (mỗi phiên có giới hạn số từ).
+  final int remainingDue;
+
   const FlashCardState({
     this.status = FlashCardStatus.initial,
     this.cards = const [],
     this.currentIndex = 0,
     this.isFlipped = false,
     this.swipeHistory = const [],
+    this.remainingDue = 0,
   });
 
   FlashCardState copyWith({
@@ -23,6 +27,7 @@ class FlashCardState extends Equatable {
     int? currentIndex,
     bool? isFlipped,
     List<bool>? swipeHistory,
+    int? remainingDue,
   }) {
     return FlashCardState(
       status: status ?? this.status,
@@ -30,9 +35,10 @@ class FlashCardState extends Equatable {
       currentIndex: currentIndex ?? this.currentIndex,
       isFlipped: isFlipped ?? this.isFlipped,
       swipeHistory: swipeHistory ?? this.swipeHistory,
+      remainingDue: remainingDue ?? this.remainingDue,
     );
   }
 
   @override
-  List<Object?> get props => [status, cards, currentIndex, isFlipped, swipeHistory];
+  List<Object?> get props => [status, cards, currentIndex, isFlipped, swipeHistory, remainingDue];
 }

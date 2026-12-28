@@ -28,7 +28,7 @@ class RegisterBloc extends Bloc<RegisterEvent, RegisterState> {
     try {
       final result = await _saveUserProfileUseCase(
         SaveUserProfileParams(
-          nickname: state.nickname,
+          nickname: state.nickname.trim(),
           avatarPath: state.selectedAvatar!,
         ),
       );

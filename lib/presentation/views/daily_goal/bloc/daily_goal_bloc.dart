@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:word_mate/common/constants.dart';
 import 'package:word_mate/core/data_state.dart';
 import 'package:word_mate/domain/usecases/save_daily_goal_usecase.dart';
 import 'package:word_mate/presentation/views/daily_goal/bloc/daily_goal_event.dart';
@@ -16,7 +17,9 @@ class DailyGoalBloc extends Bloc<DailyGoalEvent, DailyGoalState> {
   }
 
   void _onIncreaseGoal(IncreaseGoalEvent event, Emitter<DailyGoalState> emit) {
-    emit(state.copyWith(goal: state.goal + 5));
+    if (state.goal < Constants.maxDailyGoal) {
+      emit(state.copyWith(goal: state.goal + 5));
+    }
   }
 
   void _onDecreaseGoal(DecreaseGoalEvent event, Emitter<DailyGoalState> emit) {

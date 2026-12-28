@@ -1,3 +1,5 @@
+import 'package:word_mate/domain/entities/review_snapshot.dart';
+
 abstract class CardRepository {
   Future<int> addCard({
     required String word,
@@ -9,8 +11,10 @@ abstract class CardRepository {
     String? example,
   });
   Future<List<Map<String, dynamic>>> getTopics();
+  Future<int?> findTopicId(String name);
   Future<int> addTopic({required String name, String? colorHex});
   Future<List<Map<String, dynamic>>> getTopicsWithWordCount({String? searchQuery});
+  Future<int> updateTopic({required int topicId, required String name, required String colorHex});
   Future<int> deleteTopic(int topicId);
   Future<List<Map<String, dynamic>>> getCards({int? topicId, String? searchQuery});
   Future<Map<String, dynamic>?> getCardById(int cardId);
@@ -25,10 +29,20 @@ abstract class CardRepository {
     String? audioPath,
     String? example,
   });
-  Future<List<Map<String, dynamic>>> getDueForReviewCards({int limit = 50});
-  Future<void> reviewCard({
+  Future<List<Map<String, dynamic>>> getDueForReviewCards({int limit = 50, int extraNew = 0});
+  Future<List<Map<String, dynamic>>> getPracticeCards({int? topicId, List<int>? cardIds, required int limit});
+  Future<int> countDueCards();
+  Future<void> fillWordDetails(
+    int cardId, {
+    required String word,
+    required String ipa,
+    required String example,
+  });
+  Future<bool> cardExists({required String word, String? type, int? excludeCardId});
+  Future<ReviewSnapshot?> reviewCard({
     required int cardId,
     required int rating,
     int durationMs = 0,
   });
+  Future<void> undoReview(ReviewSnapshot snapshot);
 }

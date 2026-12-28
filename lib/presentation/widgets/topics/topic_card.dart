@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 
 class TopicCard extends StatelessWidget {
@@ -10,6 +11,7 @@ class TopicCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final bool isDeleteMode;
+  final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
   const TopicCard({
@@ -20,6 +22,7 @@ class TopicCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.isDeleteMode = false,
+    this.onEdit,
     this.onDelete,
   });
 
@@ -39,10 +42,10 @@ class TopicCard extends StatelessWidget {
               Positioned.fill(
                 child: Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1E163B).withValues(alpha: 0.3),
+                    color: context.palette.tile,
                     borderRadius: BorderRadius.circular(24.r),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
+                      color: context.palette.line(0.08),
                       width: 2,
                     ),
                   ),
@@ -99,10 +102,10 @@ class TopicCard extends StatelessWidget {
                         child: Text(
                           name,
                           textAlign: TextAlign.center,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.palette.ink,
                             fontSize: 18.sp,
                             fontWeight: FontWeight.w700,
                           ),
@@ -112,7 +115,7 @@ class TopicCard extends StatelessWidget {
                       Text(
                         l10n.wordsCount(wordCount),
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.5),
+                          color: context.palette.ink.withValues(alpha: 0.65),
                           fontSize: 13.sp,
                           fontWeight: FontWeight.w500,
                         ),
@@ -120,6 +123,36 @@ class TopicCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (!isDeleteMode && (onEdit != null || onDelete != null))
+                  Positioned(
+                    top: 4.h,
+                    right: 0,
+                    child: PopupMenuButton<VoidCallback>(
+                      tooltip: l10n.moreOptions,
+                      icon: Icon(
+                        Icons.more_vert_rounded,
+                        color: context.palette.ink.withValues(alpha: 0.7),
+                        size: 20.sp,
+                      ),
+                      color: context.palette.sheet,
+                      onSelected: (action) => action(),
+                      itemBuilder: (_) => [
+                        if (onEdit != null)
+                          PopupMenuItem(
+                            value: onEdit,
+                            child: Text(l10n.edit, style: TextStyle(color: context.palette.ink)),
+                          ),
+                        if (onDelete != null)
+                          PopupMenuItem(
+                            value: onDelete,
+                            child: Text(
+                              l10n.delete,
+                              style: TextStyle(color: context.palette.dangerText),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 // Delete Icon Badge (top-left)
                 if (isDeleteMode)
                   Positioned(
@@ -142,7 +175,7 @@ class TopicCard extends StatelessWidget {
                         ),
                         child: Icon(
                           Icons.close,
-                          color: Colors.white,
+                          color: context.palette.onAccent,
                           size: 14.sp,
                         ),
                       ),

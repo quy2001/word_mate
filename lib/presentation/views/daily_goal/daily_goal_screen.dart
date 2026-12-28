@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:word_mate/presentation/responsive/screen_fit.dart';
+import 'package:word_mate/presentation/motion/entrance.dart';
+import 'package:word_mate/common/index.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/injector.dart';
 import 'package:word_mate/presentation/views/daily_goal/bloc/daily_goal_bloc.dart';
@@ -33,7 +36,7 @@ class DailyGoalScreen extends StatelessWidget {
                       child: SingleChildScrollView(
                         physics: const BouncingScrollPhysics(),
                         child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 24.w),
+                          padding: EdgeInsets.symmetric(horizontal: context.sidePadding(24.w, ContentWidth.form)),
                           child: Column(
                             children: [
                               SizedBox(height: 60.h),
@@ -56,7 +59,9 @@ class DailyGoalScreen extends StatelessWidget {
                               SizedBox(height: 48.h),
                               BlocBuilder<DailyGoalBloc, DailyGoalState>(
                                 builder: (context, state) {
-                                  return GoalAdjuster(
+                                  return Entrance(
+                                    index: 1,
+                                    child: GoalAdjuster(
                                     currentGoal: state.goal,
                                     onDecrease: () {
                                       context.read<DailyGoalBloc>().add(DecreaseGoalEvent());
@@ -64,26 +69,33 @@ class DailyGoalScreen extends StatelessWidget {
                                     onIncrease: () {
                                       context.read<DailyGoalBloc>().add(IncreaseGoalEvent());
                                     },
+                                  ),
                                   );
                                 },
                               ),
                               SizedBox(height: 32.h),
                               BlocBuilder<DailyGoalBloc, DailyGoalState>(
                                 builder: (context, state) {
-                                  return GoalChips(
-                                    goals: const [5, 10, 20, 30, 50],
+                                  return Entrance(
+                                    index: 3,
+                                    child: GoalChips(
+                                    goals: Constants.dailyGoalOptions,
                                     selectedGoal: state.goal,
                                     onGoalSelected: (goal) {
                                       context.read<DailyGoalBloc>().add(SelectGoalEvent(goal));
                                     },
+                                  ),
                                   );
                                 },
                               ),
                               SizedBox(height: 32.h),
                               BlocBuilder<DailyGoalBloc, DailyGoalState>(
                                 builder: (context, state) {
-                                  return MonthlyEstimationBadge(
+                                  return Entrance(
+                                    index: 5,
+                                    child: MonthlyEstimationBadge(
                                     wordsPerMonth: state.goal * 30,
+                                  ),
                                   );
                                 },
                               ),
@@ -93,7 +105,7 @@ class DailyGoalScreen extends StatelessWidget {
                       ),
                     ),
                     Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 24.w),
+                      padding: EdgeInsets.symmetric(horizontal: context.sidePadding(24.w, ContentWidth.form)),
                       child: BlocConsumer<DailyGoalBloc, DailyGoalState>(
                         listenWhen: (previous, current) => previous.status != current.status,
                         listener: (context, state) {

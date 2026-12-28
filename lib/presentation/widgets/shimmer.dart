@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/responsive/screen_fit.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 
 class Shimmer extends StatefulWidget {
   final Widget child;
@@ -47,9 +49,9 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
           shaderCallback: (bounds) {
             return LinearGradient(
               colors: [
-                Colors.white.withValues(alpha: 0.08),
-                Colors.white.withValues(alpha: 0.25),
-                Colors.white.withValues(alpha: 0.08),
+                context.palette.ink.withValues(alpha: 0.08),
+                context.palette.ink.withValues(alpha: 0.25),
+                context.palette.ink.withValues(alpha: 0.08),
               ],
               stops: const [
                 0.15,
@@ -89,7 +91,7 @@ class ShimmerContainer extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.palette.ink,
         shape: shape,
         borderRadius: shape == BoxShape.circle 
             ? null 
@@ -108,7 +110,7 @@ class HomeShimmer extends StatelessWidget {
       child: SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20.w),
+          padding: EdgeInsets.symmetric(horizontal: context.sidePadding(20.w, ContentWidth.card)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -118,9 +120,9 @@ class HomeShimmer extends StatelessWidget {
               Container(
                 padding: EdgeInsets.all(20.w),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: context.palette.card(0.08),
                   borderRadius: BorderRadius.circular(20.r),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                  border: Border.all(color: context.palette.line(0.12)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -150,9 +152,9 @@ class HomeShimmer extends StatelessWidget {
               Container(
                 padding: EdgeInsets.all(20.w),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: context.palette.card(0.08),
                   borderRadius: BorderRadius.circular(20.r),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                  border: Border.all(color: context.palette.line(0.12)),
                 ),
                 child: Row(
                   children: [
@@ -183,9 +185,9 @@ class HomeShimmer extends StatelessWidget {
                     child: Container(
                       padding: EdgeInsets.symmetric(vertical: 20.h, horizontal: 16.w),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
+                        color: context.palette.card(0.08),
                         borderRadius: BorderRadius.circular(20.r),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                        border: Border.all(color: context.palette.line(0.12)),
                       ),
                       child: Column(
                         children: [
@@ -203,9 +205,9 @@ class HomeShimmer extends StatelessWidget {
                     child: Container(
                       padding: EdgeInsets.symmetric(vertical: 20.h, horizontal: 16.w),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
+                        color: context.palette.card(0.08),
                         borderRadius: BorderRadius.circular(20.r),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                        border: Border.all(color: context.palette.line(0.12)),
                       ),
                       child: Column(
                         children: [
@@ -228,9 +230,9 @@ class HomeShimmer extends StatelessWidget {
                 width: double.infinity,
                 padding: EdgeInsets.all(20.w),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: context.palette.card(0.08),
                   borderRadius: BorderRadius.circular(20.r),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                  border: Border.all(color: context.palette.line(0.12)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -251,9 +253,9 @@ class HomeShimmer extends StatelessWidget {
                         return Container(
                           padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.06),
+                            color: context.palette.fill(0.06),
                             borderRadius: BorderRadius.circular(14.r),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                            border: Border.all(color: context.palette.line(0.1)),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

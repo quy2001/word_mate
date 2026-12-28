@@ -1,0 +1,8 @@
+# Chép file này thành android/key.properties rồi điền thông tin thật.
+# Tạo khoá (chạy một lần, giữ file .jks và mật khẩu thật kỹ, mất là không cập nhật app được):
+#   keytool -genkey -v -keystore android/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+# storeFile tính từ thư mục android/
+storeFile=upload-keystore.jks
+storePassword=
+keyAlias=upload
+keyPassword=

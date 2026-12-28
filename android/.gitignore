@@ -11,3 +11,6 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Cấu hình Firebase có API key. Tải lại từ Firebase Console khi cài trên máy mới.
+/app/google-services.json

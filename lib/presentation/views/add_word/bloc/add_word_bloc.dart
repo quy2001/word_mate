@@ -1,17 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:word_mate/core/data_state.dart';
 import 'package:word_mate/domain/repositories/card_repository.dart';
+import 'package:word_mate/domain/repositories/dictionary_repository.dart';
+import 'package:word_mate/domain/services/word_details.dart';
 import 'package:word_mate/domain/usecases/add_card_usecase.dart';
-import 'package:word_mate/domain/usecases/fetch_word_details_usecase.dart';
 import 'package:word_mate/presentation/views/add_word/bloc/add_word_event.dart';
 import 'package:word_mate/presentation/views/add_word/bloc/add_word_state.dart';
 
 class AddWordBloc extends Bloc<AddWordEvent, AddWordState> {
   final AddCardUseCase _addCardUseCase;
   final CardRepository _cardRepository;
-  final FetchWordDetailsUseCase _fetchWordDetailsUseCase;
+  final DictionaryRepository _dictionary;
 
-  AddWordBloc(this._addCardUseCase, this._cardRepository, this._fetchWordDetailsUseCase)
+  static const lookupDelay = Duration(milliseconds: 250);
+  Timer? _lookupTimer;
+
+  AddWordBloc(this._addCardUseCase, this._cardRepository, this._dictionary)
       : super(const AddWordState()) {
     on<LoadTopicsEvent>(_onLoadTopics);
     on<UpdateWordEvent>(_onUpdateWord);
@@ -19,7 +25,24 @@ class AddWordBloc extends Bloc<AddWordEvent, AddWordState> {
     on<SelectWordTypeEvent>(_onSelectWordType);
     on<SelectTopicEvent>(_onSelectTopic);
     on<AddNewTopicEvent>(_onAddNewTopic);
+    on<LookupWordEvent>(_onLookupWord);
     on<SubmitWordEvent>(_onSubmitWord);
+  }
+
+  @override
+  Future<void> close() {
+    _lookupTimer?.cancel();
+    return super.close();
+  }
+
+  /// Từ điển lỗi thì vẫn thêm được từ, chỉ thiếu phiên âm và ví dụ.
+  Future<WordDetails?> _lookUp(String word) async {
+    try {
+      return await _dictionary.lookUp(word);
+    } catch (e, stackTrace) {
+      addError(e, stackTrace);
+      return null;
+    }
   }
 
   Future<void> _onLoadTopics(
@@ -38,27 +61,40 @@ class AddWordBloc extends Bloc<AddWordEvent, AddWordState> {
   }
 
   void _onUpdateWord(UpdateWordEvent event, Emitter<AddWordState> emit) {
-    emit(state.copyWith(word: event.word));
+    final changed = event.word.trim() != state.word.trim();
+    emit(state.copyWith(
+      word: event.word,
+      status: state.statusAfterEdit,
+      lookupStatus: changed ? LookupStatus.none : null,
+    ));
+    if (!changed) return;
+    _lookupTimer?.cancel();
+    if (event.word.trim().length < 2) return;
+    _lookupTimer = Timer(lookupDelay, () => add(LookupWordEvent()));
+  }
+
+  Future<void> _onLookupWord(LookupWordEvent event, Emitter<AddWordState> emit) async {
+    final word = state.word.trim();
+    final details = await _lookUp(word);
+    // Người dùng đã gõ tiếp hoặc đóng sheet: kết quả này không còn đúng.
+    if (emit.isDone || state.word.trim() != word) return;
+    emit(state.copyWith(
+      lookupStatus: details == null ? LookupStatus.notFound : LookupStatus.found,
+      details: details,
+    ));
   }
 
   void _onUpdateMeaning(UpdateMeaningEvent event, Emitter<AddWordState> emit) {
-    emit(state.copyWith(meaning: event.meaning));
+    emit(state.copyWith(meaning: event.meaning, status: state.statusAfterEdit));
   }
 
   void _onSelectWordType(
       SelectWordTypeEvent event, Emitter<AddWordState> emit) {
     // Toggle off if same type is selected again
     if (state.selectedType == event.type) {
-      emit(AddWordState(
-        status: state.status,
-        word: state.word,
-        meaning: state.meaning,
-        selectedType: null,
-        selectedTopicId: state.selectedTopicId,
-        topics: state.topics,
-      ));
+      emit(state.copyWith(clearType: true, status: state.statusAfterEdit));
     } else {
-      emit(state.copyWith(selectedType: event.type));
+      emit(state.copyWith(selectedType: event.type, status: state.statusAfterEdit));
     }
   }
 
@@ -75,7 +111,8 @@ class AddWordBloc extends Bloc<AddWordEvent, AddWordState> {
       AddNewTopicEvent event, Emitter<AddWordState> emit) async {
     if (event.name.trim().isEmpty) return;
     try {
-      final topicId =
+      // Trùng tên thì chọn luôn chủ đề đã có
+      final topicId = await _cardRepository.findTopicId(event.name) ??
           await _cardRepository.addTopic(name: event.name.trim());
       final topics = await _cardRepository.getTopics();
       emit(state.copyWith(topics: topics, selectedTopicId: topicId));
@@ -88,70 +125,40 @@ class AddWordBloc extends Bloc<AddWordEvent, AddWordState> {
       SubmitWordEvent event, Emitter<AddWordState> emit) async {
     if (!state.isValid) return;
 
+    final word = state.word.trim();
+    _lookupTimer?.cancel();
     emit(state.copyWith(status: AddWordStatus.submitting));
-    
-    String ipa = '';
-    String audioPath = '';
-    String example = '';
 
     try {
-      print('--- CALLING DICTIONARY API FOR: ${state.word.trim()} ---');
-      final apiResult = await _fetchWordDetailsUseCase(state.word.trim());
-      
-      if (apiResult is DataSuccess && apiResult.data != null && apiResult.data!.isNotEmpty) {
-        print('--- API SUCCESS: Found ${apiResult.data!.length} entries ---');
-        final entry = apiResult.data!.first;
-
-        // 1 & 2. Get IPA and Audio
-        if (entry.phonetics.isNotEmpty) {
-          final phoneticWithAudio = entry.phonetics.firstWhere(
-            (p) => p.audio.isNotEmpty && p.licenseName == 'BY-SA 3.0',
-            orElse: () => entry.phonetics.firstWhere(
-              (p) => p.audio.isNotEmpty,
-              orElse: () => entry.phonetics.first,
-            ),
-          );
-          ipa = phoneticWithAudio.text;
-          audioPath = phoneticWithAudio.audio;
-          print('--- EXTRACTED IPA: $ipa, AUDIO: $audioPath ---');
-        }
-
-        // 3. Get Example based on partOfSpeech
-        if (state.selectedType != null && entry.meanings.isNotEmpty) {
-          try {
-            final matchingMeaning = entry.meanings.firstWhere(
-              (m) => m.partOfSpeech.toLowerCase() == state.selectedType!.toLowerCase(),
-            );
-            final matchingDefinition = matchingMeaning.definitions.firstWhere(
-              (d) => d.example.isNotEmpty,
-            );
-            example = matchingDefinition.example;
-            print('--- EXTRACTED EXAMPLE: $example ---');
-          } catch (e) {
-            print('--- NO EXAMPLE FOUND FOR TYPE ${state.selectedType}: $e ---');
-          }
-        }
-      } else {
-        print('--- API FAILED OR EMPTY: ${apiResult.exception} ---');
+      if (await _cardRepository.cardExists(word: word, type: state.selectedType)) {
+        emit(state.copyWith(status: AddWordStatus.duplicate));
+        return;
       }
-    } catch (e, stackTrace) {
-      print('--- UNEXPECTED ERROR IN API CALL: $e ---');
-      print(stackTrace);
-      // API call failed, ignore and proceed to save
+    } catch (_) {
+      emit(state.copyWith(status: AddWordStatus.failure));
+      return;
     }
+
+    final details = await _lookUp(word) ?? const WordDetails();
 
     try {
       final result = await _addCardUseCase(AddCardParams(
-        word: state.word.trim(),
+        word: word,
         meaning: state.meaning.trim(),
         type: state.selectedType,
         topicId: state.selectedTopicId == -1 ? null : state.selectedTopicId,
-        ipa: ipa,
-        audioPath: audioPath,
-        example: example,
+        ipa: details.ipa,
+        example: details.exampleFor(state.selectedType),
       ));
 
-      if (result is DataSuccess) {
+      if (result is DataSuccess && event.addAnother) {
+        // Thường nhập nhiều từ cùng chủ đề nên giữ lại chủ đề đã chọn
+        emit(AddWordState(
+          topics: state.topics,
+          selectedTopicId: state.selectedTopicId,
+          savedWords: [...state.savedWords, word],
+        ));
+      } else if (result is DataSuccess) {
         emit(state.copyWith(status: AddWordStatus.success));
       } else {
         emit(state.copyWith(status: AddWordStatus.failure));

@@ -1,58 +1,62 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:word_mate/data/data_sources/local/app_database.dart';
+import 'package:word_mate/data/data_sources/local/due_words_query.dart';
+import 'package:word_mate/domain/entities/new_word_quota.dart';
+import 'package:word_mate/domain/entities/today_activity.dart';
 
 class HomeDao {
   final AppDatabase _appDatabase;
 
   HomeDao(this._appDatabase);
 
-  /// Đếm số Cards được tạo hôm nay
-  Future<int> getTodayLearnedCount() async {
-    final db = await _appDatabase.database;
-    final now = DateTime.now();
-    final startOfDay = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch ~/ 1000;
-    final endOfDay = startOfDay + 86400; // +24h
-
-    final result = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM Cards WHERE created_at >= ? AND created_at < ?',
-      [startOfDay, endOfDay],
-    );
-    return Sqflite.firstIntValue(result) ?? 0;
-  }
-
-  /// Tính chuỗi ngày liên tục có tạo Cards
+  /// Tính chuỗi ngày liên tục có học (ôn tập, thêm từ hoặc đặt câu).
+  /// Hôm nay chưa học thì chuỗi vẫn giữ nguyên tới hết ngày.
   Future<int> getDayStreak() async {
     final db = await _appDatabase.database;
     final result = await db.rawQuery('''
-      SELECT DISTINCT date(created_at, 'unixepoch', 'localtime') as day
-      FROM Cards
-      ORDER BY day DESC
+      SELECT date(created_at, 'unixepoch', 'localtime') as day FROM Cards
+      UNION
+      SELECT date(review_ts, 'unixepoch', 'localtime') as day FROM ReviewHistory
+      UNION
+      SELECT date(created_at, 'unixepoch', 'localtime') as day FROM Sentences
     ''');
+    final activeDays = result.map((row) => row['day']).whereType<String>().toSet();
 
-    if (result.isEmpty) return 0;
-
-    int streak = 0;
     final now = DateTime.now();
-    var checkDate = DateTime(now.year, now.month, now.day);
-
-    for (final row in result) {
-      final dayStr = row['day'] as String;
-      final parts = dayStr.split('-');
-      final rowDate = DateTime(
-        int.parse(parts[0]),
-        int.parse(parts[1]),
-        int.parse(parts[2]),
-      );
-
-      if (rowDate == checkDate) {
-        streak++;
-        checkDate = checkDate.subtract(const Duration(days: 1));
-      } else if (rowDate.isBefore(checkDate)) {
-        break;
-      }
+    String dayKey(int daysAgo) {
+      final d = DateTime(now.year, now.month, now.day - daysAgo);
+      return '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
     }
 
+    int daysAgo = activeDays.contains(dayKey(0)) ? 0 : 1;
+    int streak = 0;
+    while (activeDays.contains(dayKey(daysAgo))) {
+      streak++;
+      daysAgo++;
+    }
     return streak;
+  }
+
+  /// Thời điểm đến hạn của các từ đã học ít nhất một lần
+  Future<List<int>> getReviewTimestamps() async {
+    final db = await _appDatabase.database;
+    final rows = await db.query('Cards', columns: ['next_review_ts'], where: DueWordsQuery.isLearned);
+    return [for (final r in rows) r['next_review_ts'] as int? ?? 0];
+  }
+
+  /// Hôm nay đã thêm từ, ôn tập hoặc đặt câu chưa
+  Future<bool> hasStudiedToday() async {
+    final db = await _appDatabase.database;
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch ~/ 1000;
+    final result = await db.rawQuery('''
+      SELECT EXISTS(SELECT 1 FROM Cards WHERE created_at >= ?)
+        OR EXISTS(SELECT 1 FROM ReviewHistory WHERE review_ts >= ?)
+        OR EXISTS(SELECT 1 FROM Sentences WHERE created_at >= ?)
+    ''', [start, start, start]);
+    return Sqflite.firstIntValue(result) == 1;
   }
 
   /// Đếm tổng số Cards
@@ -62,17 +66,80 @@ class HomeDao {
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
-  /// Lấy danh sách Cards cần ôn (next_review_ts <= now)
-  Future<List<Map<String, dynamic>>> getDueForReviewWords() async {
+  /// Số từ đã học ít nhất một lần, dù khi đó nhớ hay quên
+  Future<int> getLearnedWordsCount() async {
     final db = await _appDatabase.database;
-    final nowTs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final result = await db.rawQuery('SELECT COUNT(*) FROM Cards WHERE interval_days > 0');
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
 
+  /// Đếm toàn bộ từ cần ôn hôm nay
+  Future<int> getDueForReviewCount() async => DueWordsQuery.count(await _appDatabase.database);
+
+  /// Vài từ cần ôn đầu tiên, để hiện trên trang chủ
+  Future<List<Map<String, dynamic>>> getDueForReviewWords() async =>
+      DueWordsQuery.list(await _appDatabase.database, limit: 10);
+
+  Future<NewWordQuota> getNewWordQuota() async => DueWordsQuery.quota(await _appDatabase.database);
+
+  /// Từ cho widget ngoài màn hình chính: từ đang học còn yếu nhất trước, rồi tới
+  /// từ mới thêm.
+  Future<List<Map<String, dynamic>>> getWidgetWords(int limit) async {
+    final db = await _appDatabase.database;
     return db.query(
       'Cards',
-      columns: ['card_id', 'word', 'ipa', 'meaning'],
-      where: 'next_review_ts <= ? AND is_archived = 0',
-      whereArgs: [nowTs],
-      limit: 10,
+      where: 'is_archived = 0',
+      orderBy: 'interval_days > 0 DESC, interval_days, created_at DESC, card_id',
+      limit: limit,
+    );
+  }
+
+  Future<TodayActivity> getTodayActivity() async {
+    final db = await _appDatabase.database;
+    final now = DateTime.now();
+    int dayStart(int offset) =>
+        DateTime(now.year, now.month, now.day + offset).millisecondsSinceEpoch ~/ 1000;
+    final today = dayStart(0);
+
+    // Từ ôn hôm nay mà lại đến hạn thì vẫn là việc cần làm, không tính là xong
+    const done = '''
+      FROM Cards C JOIN (
+        SELECT card_id, MAX(review_ts) AS last_ts FROM ReviewHistory
+        WHERE review_ts >= ? GROUP BY card_id
+      ) R ON R.card_id = C.card_id
+      WHERE C.is_archived = 0 AND C.interval_days > 0 AND C.next_review_ts > ?
+    ''';
+    final args = [today, now.millisecondsSinceEpoch ~/ 1000];
+    final doneWords =
+        await db.rawQuery('SELECT C.* $done ORDER BY R.last_ts DESC, C.card_id DESC LIMIT 10', args);
+    final doneCount = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) $done', args));
+
+    final counts = (await db.rawQuery('''
+      SELECT
+        (SELECT COUNT(*) FROM Cards WHERE created_at >= ?) AS added,
+        (SELECT COUNT(*) FROM ReviewHistory) AS total
+    ''', [today])).single;
+
+    final reviews = await db.query('ReviewHistory',
+        columns: ['review_ts'], where: 'review_ts >= ?', whereArgs: [dayStart(-6)]);
+    final week = [
+      for (var i = -6; i <= 0; i++)
+        (
+          day: DateTime(now.year, now.month, now.day + i),
+          count: reviews.where((r) {
+            final ts = r['review_ts'] as int;
+            return ts >= dayStart(i) && ts < dayStart(i + 1);
+          }).length,
+        ),
+    ];
+
+    return TodayActivity(
+      doneWords: doneWords,
+      doneCount: doneCount ?? 0,
+      addedCount: counts['added'] as int,
+      reviewsToday: week.last.count,
+      totalReviews: counts['total'] as int,
+      week: week,
     );
   }
 
@@ -95,7 +162,6 @@ class HomeDao {
   /// Thống kê chi tiết
   Future<Map<String, dynamic>> getStatistics() async {
     final db = await _appDatabase.database;
-    final nowTs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
     final totalResult = await db.rawQuery('SELECT COUNT(*) FROM Cards WHERE is_archived = 0');
     final totalWords = Sqflite.firstIntValue(totalResult) ?? 0;
@@ -106,8 +172,7 @@ class HomeDao {
     final learningResult = await db.rawQuery('SELECT COUNT(*) FROM Cards WHERE streak < 3 AND is_archived = 0');
     final learningWords = Sqflite.firstIntValue(learningResult) ?? 0;
 
-    final dueResult = await db.rawQuery('SELECT COUNT(*) FROM Cards WHERE next_review_ts <= ? AND is_archived = 0', [nowTs]);
-    final dueWords = Sqflite.firstIntValue(dueResult) ?? 0;
+    final dueWords = await getDueForReviewCount();
 
     final totalReviewsResult = await db.rawQuery('SELECT COUNT(*) FROM ReviewHistory');
     final totalReviews = Sqflite.firstIntValue(totalReviewsResult) ?? 0;
@@ -121,9 +186,9 @@ class HomeDao {
     final now = DateTime.now();
     final List<Map<String, dynamic>> weeklyActivity = [];
     for (int i = 6; i >= 0; i--) {
-      final d = now.subtract(Duration(days: i));
-      final start = DateTime(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 1000;
-      final end = start + 86400;
+      final d = DateTime(now.year, now.month, now.day - i);
+      final start = d.millisecondsSinceEpoch ~/ 1000;
+      final end = DateTime(d.year, d.month, d.day + 1).millisecondsSinceEpoch ~/ 1000;
 
       final countResult = await db.rawQuery(
         'SELECT COUNT(*) FROM ReviewHistory WHERE review_ts >= ? AND review_ts < ?',

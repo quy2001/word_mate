@@ -8,8 +8,12 @@ import 'package:word_mate/presentation/views/settings/bloc/locale_state.dart';
 class LocaleBloc extends Bloc<LocaleEvent, LocaleState> {
   final AppSettingsRepository _appSettingsRepository;
 
-  LocaleBloc(this._appSettingsRepository)
-      : super(const LocaleState(locale: Locale('vi'))) {
+  /// Gọi sau khi đổi, để chữ nằm ngoài app (widget, thông báo) đổi theo.
+  final void Function()? _onChanged;
+
+  LocaleBloc(this._appSettingsRepository, {void Function()? onChanged})
+      : _onChanged = onChanged,
+        super(const LocaleState(locale: Locale('vi'))) {
     on<LoadLocaleEvent>(_onLoadLocale);
     on<ChangeLocaleEvent>(_onChangeLocale);
   }
@@ -30,5 +34,6 @@ class LocaleBloc extends Bloc<LocaleEvent, LocaleState> {
   ) async {
     await _appSettingsRepository.saveLocale(event.locale.languageCode);
     emit(state.copyWith(locale: event.locale));
+    _onChanged?.call();
   }
 }

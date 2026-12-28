@@ -26,6 +26,16 @@ class AddTopicEvent extends TopicsEvent {
   List<Object?> get props => [name, colorHex];
 }
 
+class UpdateTopicEvent extends TopicsEvent {
+  final int topicId;
+  final String name;
+  final String colorHex;
+  const UpdateTopicEvent(this.topicId, this.name, {required this.colorHex});
+
+  @override
+  List<Object?> get props => [topicId, name, colorHex];
+}
+
 class DeleteTopicEvent extends TopicsEvent {
   final int topicId;
   const DeleteTopicEvent(this.topicId);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 
@@ -30,22 +31,22 @@ class GreetingCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(20.w),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: context.palette.card(0.08),
         borderRadius: BorderRadius.circular(20.r),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
+          color: context.palette.line(0.12),
         ),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
+          Expanded(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 '${_getGreeting(l10n)} ✨',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: context.palette.ink,
                   fontSize: 20.sp,
                   fontWeight: FontWeight.bold,
                 ),
@@ -54,12 +55,13 @@ class GreetingCard extends StatelessWidget {
               Text(
                 dateStr,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.6),
+                  color: context.palette.ink.withValues(alpha: 0.6),
                   fontSize: 13.sp,
                 ),
               ),
             ],
-          ),
+          )),
+          SizedBox(width: 12.w),
           Column(
             children: [
               Container(
@@ -68,23 +70,28 @@ class GreetingCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: const Color(0xFF9D63FF).withValues(alpha: 0.6),
+                    color: context.palette.accent.withValues(alpha: 0.6),
                     width: 2.w,
                   ),
                 ),
                 child: ClipOval(
                   child: avatarPath != null
                       ? Image.asset(avatarPath!, fit: BoxFit.cover)
-                      : Icon(Icons.person, color: Colors.white, size: 28.sp),
+                      : Icon(Icons.person, color: context.palette.ink, size: 28.sp),
                 ),
               ),
               SizedBox(height: 4.h),
-              Text(
-                nickname,
-                style: TextStyle(
-                  color: const Color(0xFF9D63FF),
-                  fontSize: 12.sp,
-                  fontWeight: FontWeight.w600,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 110.w),
+                child: Text(
+                  nickname.isEmpty ? l10n.defaultNickname : nickname,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: context.palette.accentSoft,
+                    fontSize: 13.sp,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

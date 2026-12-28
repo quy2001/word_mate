@@ -15,7 +15,10 @@ class AvatarSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
+    return ConstrainedBox(
+      // Luôn ba ảnh mỗi hàng, màn rộng cũng không lẻ ảnh nào
+      constraints: BoxConstraints(maxWidth: 300.w),
+      child: Wrap(
       spacing: 16.w,
       runSpacing: 16.h,
       alignment: WrapAlignment.center,
@@ -45,10 +48,16 @@ class AvatarSelector extends StatelessWidget {
                     ]
                   : null,
             ),
-            child: Image.asset(avatar),
+            child: AnimatedScale(
+              scale: isSelected ? 1.12 : 1,
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeOutBack,
+              child: Image.asset(avatar),
+            ),
           ),
         );
       }).toList(),
+    ),
     );
   }
 }

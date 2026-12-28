@@ -48,7 +48,7 @@ class GoalAdjuster extends StatelessWidget {
               ),
               SizedBox(height: 8.h),
               Text(
-                l10n.wordsPerDay,
+                l10n.wordsPerDay(currentGoal),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.6),
                   fontSize: 14.sp,

@@ -2,16 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import 'package:word_mate/presentation/responsive/screen_fit.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
+import 'package:word_mate/domain/services/srs_scheduler.dart';
 import 'package:word_mate/injector.dart';
 import 'package:word_mate/presentation/views/word_detail/bloc/word_detail_bloc.dart';
 import 'package:word_mate/presentation/views/word_detail/bloc/word_detail_event.dart';
 import 'package:word_mate/presentation/views/word_detail/bloc/word_detail_state.dart';
+import 'package:word_mate/presentation/views/word_detail/word_usage_section.dart';
 import 'package:word_mate/presentation/widgets/register/gradient_background.dart';
 import 'package:word_mate/presentation/widgets/button_widget.dart';
+import 'package:word_mate/presentation/widgets/circle_icon_button.dart';
 import 'package:animate_do/animate_do.dart';
-import 'package:audioplayers/audioplayers.dart';
 import 'package:word_mate/common/index.dart';
+import 'package:word_mate/core/utils/audio_helper.dart';
 import 'package:word_mate/presentation/views/edit_word/edit_word_bottom_sheet.dart';
 
 class WordDetailScreen extends StatelessWidget {
@@ -36,20 +41,10 @@ class _WordDetailView extends StatefulWidget {
 }
 
 class _WordDetailViewState extends State<_WordDetailView> {
-  final AudioPlayer _audioPlayer = AudioPlayer();
-
-  @override
-  void dispose() {
-    _audioPlayer.dispose();
-    super.dispose();
-  }
-
-  void _playAudio(String? audioUrl) async {
-    if (audioUrl == null || audioUrl.isEmpty) return;
-    try {
-      await _audioPlayer.play(UrlSource(audioUrl));
-    } catch (e) {
-      debugPrint("Audio play error: $e");
+  Future<void> _handleEdit(BuildContext context, Map<String, dynamic> card) async {
+    final result = await showEditWordBottomSheet(context, cardData: card);
+    if (result == true && context.mounted) {
+      context.read<WordDetailBloc>().add(LoadWordDetailEvent(card['card_id'] as int));
     }
   }
 
@@ -57,21 +52,29 @@ class _WordDetailViewState extends State<_WordDetailView> {
     final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.65),
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1235),
-        title: Text(l10n.confirmDelete, style: const TextStyle(color: Colors.white)),
-        content: Text(l10n.deleteWordConfirm, style: const TextStyle(color: Colors.white70)),
+        backgroundColor: context.palette.sheet,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24.r),
+          side: BorderSide(
+            color: context.palette.line(0.18),
+            width: 1.2,
+          ),
+        ),
+        title: Text(l10n.confirmDelete, style: TextStyle(color: context.palette.ink, fontWeight: FontWeight.bold)),
+        content: Text(l10n.deleteWordConfirm, style: TextStyle(color: context.palette.ink.withValues(alpha: 0.8))),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel, style: const TextStyle(color: Colors.white54)),
+            child: Text(l10n.cancel, style: TextStyle(color: context.palette.ink.withValues(alpha: 0x99 / 255))),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               context.read<WordDetailBloc>().add(DeleteWordEvent(cardId));
             },
-            child: Text(l10n.delete, style: const TextStyle(color: Colors.redAccent)),
+            child: Text(l10n.delete, style: TextStyle(color: context.palette.deleteAction, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -97,7 +100,9 @@ class _WordDetailViewState extends State<_WordDetailView> {
             } else if (state.status == WordDetailStatus.failure) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text(state.errorMessage ?? 'Error'),
+                  content: Text(state.cardData == null
+                      ? l10n.failedToLoadVocab
+                      : l10n.failedToDeleteWord),
                   backgroundColor: Colors.redAccent,
                 ),
               );
@@ -105,10 +110,23 @@ class _WordDetailViewState extends State<_WordDetailView> {
           },
           builder: (context, state) {
             if (state.status == WordDetailStatus.loading || state.status == WordDetailStatus.initial) {
-              return const Center(child: CircularProgressIndicator(color: Colors.white));
+              return Center(child: CircularProgressIndicator(color: context.palette.ink));
             }
             if (state.status == WordDetailStatus.failure && state.cardData == null) {
-              return Center(child: Text(state.errorMessage ?? 'Error', style: const TextStyle(color: Colors.white)));
+              return SafeArea(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.failedToLoadVocab,
+                        style: TextStyle(color: context.palette.ink, fontSize: 16.sp),
+                      ),
+                      TextButton(onPressed: () => context.pop(), child: Text(l10n.goBack)),
+                    ],
+                  ),
+                ),
+              );
             }
 
             final card = state.cardData!;
@@ -117,51 +135,41 @@ class _WordDetailViewState extends State<_WordDetailView> {
             final type = card['type'] as String? ?? '';
             final ipa = card['ipa'] as String?;
             final example = card['example'] as String?;
-            final audioPath = card['audio_path'] as String?;
             final streak = card['streak'] as int? ?? 0;
             final nextReviewTs = card['next_review_ts'] as int? ?? 0;
-            final ef = card['easiness_factor'] as double? ?? 2.5;
+            final intervalDays = card['interval_days'] as int? ?? 0;
 
             // Calculate memory level
-            final memoryLevel = ((ef - 1.3) / 1.2).clamp(0.0, 1.0) * 100;
+            final memoryLevel = SrsScheduler.memoryLevel(
+              streak: streak,
+              intervalDays: intervalDays,
+            );
             
-            // Calculate next review days
-            final now = DateTime.now();
-            final nextReviewDate = DateTime.fromMillisecondsSinceEpoch(nextReviewTs * 1000);
-            final difference = nextReviewDate.difference(now).inDays;
-
-            String nextReviewText;
-            if (difference < 0) {
-              nextReviewText = l10n.nextToday;
-            } else if (difference == 0) {
-              if (nextReviewDate.day != now.day) {
-                nextReviewText = l10n.nextTomorrow;
-              } else {
-                nextReviewText = l10n.nextToday;
-              }
-            } else if (difference == 1) {
-              nextReviewText = l10n.nextTomorrow;
-            } else {
-              nextReviewText = l10n.nextInDays(difference);
-            }
+            final daysLeft = SrsScheduler.daysUntil(DateTime.now(), nextReviewTs);
+            final nextReviewText = switch (daysLeft) {
+              0 => l10n.nextToday,
+              1 => l10n.nextTomorrow,
+              _ => l10n.nextInDays(daysLeft),
+            };
 
             return SafeArea(
               child: Column(
                 children: [
                   // App Bar
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                    padding: EdgeInsets.symmetric(horizontal: context.sidePadding(16.w, ContentWidth.page), vertical: 8.h),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.arrow_back, color: Colors.white),
+                          icon: Icon(Icons.arrow_back, color: context.palette.ink),
+                          tooltip: l10n.goBack,
                           onPressed: () => context.pop(),
                         ),
                         Text(
                           l10n.wordDetail,
                           style: TextStyle(
-                            color: Colors.white,
+                            color: context.palette.ink,
                             fontSize: 18.sp,
                             fontWeight: FontWeight.bold,
                           ),
@@ -169,13 +177,12 @@ class _WordDetailViewState extends State<_WordDetailView> {
                         Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.1),
+                            color: context.palette.fill(0.1),
                           ),
                           child: IconButton(
-                            icon: const Icon(Icons.edit, color: Colors.white70, size: 20),
-                            onPressed: () {
-                              // Edit functionality
-                            },
+                            icon: Icon(Icons.edit, color: context.palette.ink.withValues(alpha: 0xB3 / 255), size: 20),
+                            tooltip: l10n.edit,
+                            onPressed: () => _handleEdit(context, card),
                           ),
                         ),
                       ],
@@ -184,7 +191,7 @@ class _WordDetailViewState extends State<_WordDetailView> {
 
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
+                      padding: EdgeInsets.symmetric(horizontal: context.sidePadding(20.w, ContentWidth.page), vertical: 16.h),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -203,49 +210,44 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                     SizedBox(height: 16.h),
                                     Text(
                                       word,
+                                      textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        color: Colors.white,
+                                        color: context.palette.ink,
                                         fontSize: 28.sp,
                                         fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                     SizedBox(height: 12.h),
-                                    if (ipa != null && ipa.isNotEmpty)
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          Text(
-                                            ipa,
-                                            style: TextStyle(
-                                              color: const Color(0xFF4ADE80),
-                                              fontSize: 18.sp,
-                                            ),
-                                          ),
-                                          if (audioPath != null && audioPath.isNotEmpty) ...[
-                                            SizedBox(width: 8.w),
-                                            GestureDetector(
-                                              onTap: () => _playAudio(audioPath),
-                                              child: Container(
-                                                padding: EdgeInsets.all(6.w),
-                                                decoration: BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: Colors.white.withValues(alpha: 0.2),
-                                                ),
-                                                child: const Icon(
-                                                  Icons.volume_up,
-                                                  color: Colors.white,
-                                                  size: 16,
-                                                ),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        if (ipa != null && ipa.isNotEmpty) ...[
+                                          Flexible(
+                                            child: Text(
+                                              ipa,
+                                              style: TextStyle(
+                                                color: context.palette.success,
+                                                fontSize: 18.sp,
                                               ),
                                             ),
-                                          ],
+                                          ),
+                                          SizedBox(width: 8.w),
+                                        ],
+                                        CircleIconButton(
+                                          icon: Icons.volume_up_rounded,
+                                          tooltip: l10n.listen,
+                                          onPressed: () => AudioHelper().playWord(
+                                            context,
+                                            word: word,
+                                          ),
+                                        ),
                                         ],
                                       ),
                                     SizedBox(height: 16.h),
                                     Text(
                                       meaning,
                                       style: TextStyle(
-                                        color: Colors.white,
+                                        color: context.palette.ink,
                                         fontSize: 18.sp,
                                       ),
                                       textAlign: TextAlign.center,
@@ -272,11 +274,13 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                         children: [
                                           Row(
                                             children: [
-                                              Icon(Icons.format_align_left, color: Colors.white70, size: 16.sp),
+                                              Icon(Icons.format_align_left, color: context.palette.ink.withValues(alpha: 0xB3 / 255), size: 16.sp),
                                               SizedBox(width: 6.w),
-                                              Text(
-                                                l10n.example,
-                                                style: TextStyle(color: Colors.white70, fontSize: 12.sp, fontWeight: FontWeight.bold),
+                                              Expanded(
+                                                child: Text(
+                                                  l10n.example,
+                                                  style: TextStyle(color: context.palette.ink.withValues(alpha: 0xB3 / 255), fontSize: 12.sp, fontWeight: FontWeight.bold),
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -288,7 +292,7 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                                 child: Text(
                                                   line.startsWith('"') ? line : '"$line"',
                                                   style: TextStyle(
-                                                    color: Colors.white.withValues(alpha: 0.9),
+                                                    color: context.palette.ink.withValues(alpha: 0.9),
                                                     fontSize: 14.sp,
                                                     fontStyle: FontStyle.italic,
                                                   ),
@@ -298,7 +302,7 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                           else
                                             Text(
                                               l10n.noExample,
-                                              style: TextStyle(color: Colors.white54, fontSize: 14.sp),
+                                              style: TextStyle(color: context.palette.ink.withValues(alpha: 0x8A / 255), fontSize: 14.sp),
                                             ),
                                         ],
                                       ),
@@ -318,11 +322,13 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                         children: [
                                           Row(
                                             children: [
-                                              Icon(Icons.local_fire_department, color: Colors.white70, size: 16.sp),
+                                              Icon(Icons.local_fire_department, color: context.palette.ink.withValues(alpha: 0xB3 / 255), size: 16.sp),
                                               SizedBox(width: 6.w),
-                                              Text(
-                                                l10n.reviewStreak,
-                                                style: TextStyle(color: Colors.white70, fontSize: 12.sp, fontWeight: FontWeight.bold),
+                                              Expanded(
+                                                child: Text(
+                                                  l10n.reviewStreak,
+                                                  style: TextStyle(color: context.palette.ink.withValues(alpha: 0xB3 / 255), fontSize: 12.sp, fontWeight: FontWeight.bold),
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -332,7 +338,7 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                               Text(
                                                 streak.toString(),
                                                 style: TextStyle(
-                                                  color: Colors.white,
+                                                  color: context.palette.ink,
                                                   fontSize: 32.sp,
                                                   fontWeight: FontWeight.bold,
                                                 ),
@@ -348,7 +354,7 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                           Text(
                                             nextReviewText,
                                             style: TextStyle(
-                                              color: const Color(0xFF4ADE80),
+                                              color: context.palette.success,
                                               fontSize: 12.sp,
                                             ),
                                           ),
@@ -359,6 +365,17 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                 ),
                               ),
                             ],
+                          ),
+                          SizedBox(height: 16.h),
+
+                          // Câu mẫu và câu của người dùng
+                          FadeInUp(
+                            duration: const Duration(milliseconds: 650),
+                            child: WordUsageSection(
+                              cardId: card['card_id'] as int,
+                              word: word,
+                              meaning: meaning,
+                            ),
                           ),
                           SizedBox(height: 16.h),
 
@@ -374,13 +391,15 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(
-                                          l10n.memoryLevel,
-                                          style: TextStyle(color: Colors.white70, fontSize: 12.sp, fontWeight: FontWeight.bold),
+                                        Expanded(
+                                          child: Text(
+                                            l10n.memoryLevel,
+                                            style: TextStyle(color: context.palette.ink.withValues(alpha: 0xB3 / 255), fontSize: 12.sp, fontWeight: FontWeight.bold),
+                                          ),
                                         ),
                                         Text(
-                                          "${memoryLevel.toInt()}%",
-                                          style: TextStyle(color: const Color(0xFF4ADE80), fontSize: 12.sp, fontWeight: FontWeight.bold),
+                                          "$memoryLevel%",
+                                          style: TextStyle(color: context.palette.success, fontSize: 12.sp, fontWeight: FontWeight.bold),
                                         ),
                                       ],
                                     ),
@@ -392,16 +411,19 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                           Container(
                                             height: 8.h,
                                             width: double.infinity,
-                                            color: Colors.white.withValues(alpha: 0.1),
+                                            color: context.palette.ink.withValues(alpha: 0.1),
                                           ),
-                                          Container(
-                                            height: 8.h,
-                                            width: MediaQuery.of(context).size.width * (memoryLevel / 100) * 0.8, // approximate width
-                                            decoration: BoxDecoration(
-                                              gradient: const LinearGradient(
-                                                colors: [Color(0xFFF97316), Color(0xFF4ADE80)],
+                                          FractionallySizedBox(
+                                            alignment: Alignment.centerLeft,
+                                            widthFactor: memoryLevel / 100,
+                                            child: Container(
+                                              height: 8.h,
+                                              decoration: BoxDecoration(
+                                                gradient: LinearGradient(
+                                                  colors: [Color(0xFFF97316), context.palette.success],
+                                                ),
+                                                borderRadius: BorderRadius.circular(4.r),
                                               ),
-                                              borderRadius: BorderRadius.circular(4.r),
                                             ),
                                           ),
                                         ],
@@ -422,22 +444,17 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                 Expanded(
                                   child: ButtonWidget.outline(
                                     title: l10n.edit,
-                                    iconBefore: Icon(Icons.edit, color: const Color(0xFF9D63FF), size: 18.sp),
-                                    color: const Color(0xFF9D63FF),
-                                    onPressed: () async {
-                                      final result = await showEditWordBottomSheet(context, cardData: card);
-                                      if (result == true && context.mounted) {
-                                        context.read<WordDetailBloc>().add(LoadWordDetailEvent(card['card_id'] as int));
-                                      }
-                                    },
+                                    iconBefore: Icon(Icons.edit, color: context.palette.accentInk, size: 18.sp),
+                                    color: context.palette.accent,
+                                    onPressed: () => _handleEdit(context, card),
                                   ),
                                 ),
                                 SizedBox(width: 16.w),
                                 Expanded(
                                   child: ButtonWidget.outline(
                                     title: l10n.delete,
-                                    iconBefore: Icon(Icons.delete_outline, color: const Color(0xFFF87171), size: 18.sp),
-                                    color: const Color(0xFFF87171),
+                                    iconBefore: Icon(Icons.delete_outline, color: context.palette.danger, size: 18.sp),
+                                    color: context.palette.danger,
                                     onPressed: () => _confirmDelete(context, card['card_id'] as int),
                                   ),
                                 ),
@@ -461,10 +478,10 @@ class _WordDetailViewState extends State<_WordDetailView> {
   Widget _buildGlassContainer({required Widget child}) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: context.palette.card(0.08),
         borderRadius: BorderRadius.circular(20.r),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
+          color: context.palette.line(0.1),
           width: 1,
         ),
       ),
@@ -477,13 +494,13 @@ class _WordDetailViewState extends State<_WordDetailView> {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B3B3B),
+        color: context.palette.successSurface,
         borderRadius: BorderRadius.circular(20.r),
       ),
       child: Text(
         text,
         style: TextStyle(
-          color: const Color(0xFF4ADE80),
+          color: context.palette.success,
           fontSize: 12.sp,
           fontWeight: FontWeight.bold,
         ),

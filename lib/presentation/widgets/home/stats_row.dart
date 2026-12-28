@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/motion/entrance.dart';
+import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 
 class StatsRow extends StatelessWidget {
   final int dayStreak;
+  final int wordsLearned;
   final int wordsSaved;
 
   const StatsRow({
     super.key,
     required this.dayStreak,
+    required this.wordsLearned,
     required this.wordsSaved,
   });
 
@@ -19,7 +23,8 @@ class StatsRow extends StatelessWidget {
       children: [
         Expanded(child: _StatCard(icon: Icons.local_fire_department, value: dayStreak, label: l10n.dayStreak)),
         SizedBox(width: 16.w),
-        Expanded(child: _StatCard(icon: Icons.bookmark_rounded, value: wordsSaved, label: l10n.wordsSaved)),
+        Expanded(child: _StatCard(icon: Icons.school_rounded, value: wordsLearned,
+          suffix: '/$wordsSaved', label: l10n.learnedOfSaved)),
       ],
     );
   }
@@ -28,11 +33,13 @@ class StatsRow extends StatelessWidget {
 class _StatCard extends StatelessWidget {
   final IconData icon;
   final int value;
+  final String suffix;
   final String label;
 
   const _StatCard({
     required this.icon,
     required this.value,
+    this.suffix = '',
     required this.label,
   });
 
@@ -41,10 +48,10 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(vertical: 20.h, horizontal: 16.w),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: context.palette.card(0.08),
         borderRadius: BorderRadius.circular(20.r),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
+          color: context.palette.line(0.12),
         ),
       ),
       child: Column(
@@ -52,25 +59,30 @@ class _StatCard extends StatelessWidget {
           Container(
             padding: EdgeInsets.all(10.w),
             decoration: BoxDecoration(
-              color: const Color(0xFF9D63FF).withValues(alpha: 0.2),
+              color: context.palette.accent.withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, color: const Color(0xFF9D63FF), size: 20.sp),
+            child: Icon(icon, color: context.palette.accentInk, size: 20.sp),
           ),
           SizedBox(height: 12.h),
-          Text(
-            value.toString(),
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 28.sp,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: CountText.whole(
+              value,
+              suffix: suffix,
+              style: TextStyle(
+                color: context.palette.ink,
+                fontSize: 28.sp,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           SizedBox(height: 4.h),
           Text(
             label,
+            textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.5),
+              color: context.palette.ink.withValues(alpha: 0.65),
               fontSize: 11.sp,
               fontWeight: FontWeight.w600,
               letterSpacing: 1.0,
