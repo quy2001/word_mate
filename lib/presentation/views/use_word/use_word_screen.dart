@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:word_mate/core/utils/audio_helper.dart';
+import 'package:word_mate/presentation/widgets/listen_buttons.dart';
 import 'package:word_mate/domain/services/sentence_check.dart';
 import 'package:word_mate/injector.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/presentation/motion/entrance.dart';
 import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/presentation/views/use_word/use_word_cubit.dart';
-import 'package:word_mate/presentation/widgets/circle_icon_button.dart';
 import 'package:word_mate/presentation/widgets/register/gradient_background.dart';
 import 'package:word_mate/presentation/widgets/session/answer_field.dart';
 import 'package:word_mate/presentation/widgets/session/highlighted_sentence.dart';
@@ -179,11 +178,7 @@ class _WriterState extends State<_Writer> {
                     ),
                   ),
                   SizedBox(width: 10.w),
-                  CircleIconButton(
-                    icon: Icons.volume_up_rounded,
-                    tooltip: l10n.listenSentence,
-                    onPressed: () => AudioHelper().playWord(context, word: state.savedText),
-                  ),
+                  SentenceListenButtons(state.savedText),
                 ],
               ),
             ),

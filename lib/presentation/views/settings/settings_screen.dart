@@ -14,6 +14,7 @@ import 'package:word_mate/presentation/home_widget/home_widget_sync.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_bloc.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_event.dart';
+import 'package:word_mate/presentation/widgets/register/avatar_option.dart';
 import 'package:word_mate/presentation/widgets/settings/backup_section.dart';
 import 'package:word_mate/presentation/theme/style_labels.dart';
 import 'package:word_mate/presentation/views/appearance/appearance_screen.dart';
@@ -82,6 +83,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       barrierColor: Colors.black.withValues(alpha: 0.65),
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
@@ -137,7 +139,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       alignment: WrapAlignment.center,
                       children: _avatars.map((av) {
                         final isSel = av == tempAvatar;
-                        return GestureDetector(
+                        return AvatarOption(
+                          path: av,
+                          isSelected: isSel,
                           onTap: () => setModalState(() => tempAvatar = av),
                           child: Container(
                             width: 60.w,
@@ -181,7 +185,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     SizedBox(height: 24.h),
-                    GestureDetector(
+                    Semantics(
+                      button: true,
+                      child: GestureDetector(
                       onTap: () async {
                         final newNick = textController.text.trim();
                         if (newNick.isEmpty) return;
@@ -207,7 +213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         height: 48.h,
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [context.palette.accent, context.palette.accentDeep],
+                            colors: [context.palette.accentStrong, context.palette.accentDeep],
                           ),
                           borderRadius: BorderRadius.circular(24.r),
                         ),
@@ -220,6 +226,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
+                      ),
                       ),
                     ),
                   ],
@@ -406,29 +413,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     // Mục tiêu tự chỉnh (vd 35) vẫn hiện trong danh sách
                     children: ({...Constants.dailyGoalOptions, _dailyGoal}.toList()..sort()).map((g) {
                       final isSelected = g == _dailyGoal;
-                      return GestureDetector(
+                      return Semantics(
+                        button: true,
+                        selected: isSelected,
+                        child: GestureDetector(
                         onTap: () => _updateGoal(g),
                         child: Container(
+                          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                           padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 11.h),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? context.palette.accent
+                                ? context.palette.accentStrong
                                 : context.palette.fill(0.08),
                             borderRadius: BorderRadius.circular(14.r),
                             border: Border.all(
                               color: isSelected
-                                  ? context.palette.accent
+                                  ? context.palette.accentStrong
                                   : context.palette.line(0.12),
                             ),
                           ),
-                          child: Text(
-                            '$g',
-                            style: TextStyle(
-                              color: isSelected ? context.palette.onAccent : context.palette.ink,
-                              fontSize: 14.sp,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                          // Chữ nằm giữa nút, nút vừa bằng nội dung
+                          child: Center(
+                            widthFactor: 1,
+                            heightFactor: 1,
+                            child: Text(
+                              '$g',
+                              style: TextStyle(
+                                color: isSelected ? context.palette.onAccent : context.palette.ink,
+                                fontSize: 14.sp,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              ),
                             ),
                           ),
+                        ),
                         ),
                       );
                     }).toList(),

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:word_mate/domain/entities/example_sentence.dart';
+import 'package:word_mate/domain/entities/word_pack.dart';
 import 'package:word_mate/domain/repositories/dictionary_repository.dart';
 import 'package:word_mate/domain/services/exercise_builder.dart';
 import 'package:word_mate/domain/services/word_details.dart';
@@ -14,6 +15,7 @@ class LocalDictionary implements DictionaryRepository {
   static const meaningsAsset = 'assets/data/en_vi.tsv';
   static const detailsAsset = 'assets/data/en_details.tsv';
   static const sentencesAsset = 'assets/data/sentences.tsv';
+  static const packsAsset = 'assets/data/word_packs.tsv';
 
   final Map<String, Future<_SortedLines>> _files = {};
 
@@ -28,18 +30,30 @@ class LocalDictionary implements DictionaryRepository {
 
   Future<List<(String, String)>>? _sentences;
 
-  /// Câu mẫu và bản dịch, câu ngắn đứng trước.
+  /// Câu mẫu và bản dịch: câu của các bộ từ có sẵn, rồi tới kho câu chung, câu
+  /// ngắn đứng trước.
   Future<List<(String, String)>> _loadSentences() async {
     try {
-      return await (_sentences ??= rootBundle.load(sentencesAsset).then((data) => [
-            for (final line in const LineSplitter()
-                .convert(utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes))))
-              if (line.split('\t') case [final english, final vietnamese]) (english, vietnamese),
-          ]));
+      return await (_sentences ??= _readSentences());
     } catch (_) {
       _sentences = null; // cho phép thử lại ở lần sau
       rethrow;
     }
+  }
+
+  static Future<List<(String, String)>> _readSentences() async => [
+        for (final pack in await readPacks())
+          for (final w in pack.words) (w.sentence, w.translation),
+        for (final line in const LineSplitter().convert(await _readText(sentencesAsset)))
+          if (line.split('\t') case [final english, final vietnamese]) (english, vietnamese),
+      ];
+
+  static Future<List<WordPack>> readPacks() async => WordPack.parse(await _readText(packsAsset));
+
+  /// Không dùng `loadString` vì hàm đó giữ nguyên cả file trong bộ nhớ.
+  static Future<String> _readText(String asset) async {
+    final data = await rootBundle.load(asset);
+    return utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
   }
 
   @override

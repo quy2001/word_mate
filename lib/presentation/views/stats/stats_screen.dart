@@ -239,24 +239,31 @@ class _StatsView extends StatelessWidget {
           final date = item['day'] as DateTime;
           final dayLabel = DateFormat('E', locale).format(date);
 
-          return Column(
+          // Chữ to thì cột thấp lại, không tràn khung
+          return Expanded(
+            child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text(
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
                 '$count',
                 style: TextStyle(
-                  color: count > 0 ? context.palette.ink : context.palette.ink.withValues(alpha: 0.3),
-                  fontSize: 10.sp,
+                  color: count > 0 ? context.palette.ink : context.palette.ink.withValues(alpha: 0.65),
+                  fontSize: 12.sp,
                   fontWeight: FontWeight.w600,
+                ),
                 ),
               ),
               SizedBox(height: 6.h),
-              GrowTo(
+              Flexible(
+                child: LayoutBuilder(
+                builder: (_, box) => GrowTo(
                 count / maxCount,
                 delay: 80 * i,
                 builder: (context, part) => Container(
                 width: 22.w,
-                height: max(6.h, 80.h * part),
+                height: max(6.h, min(80.h, box.maxHeight) * part),
                 decoration: BoxDecoration(
                   gradient: count > 0
                       ? LinearGradient(
@@ -269,16 +276,22 @@ class _StatsView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6.r),
                 ),
                 ),
+                ),
+                ),
               ),
               SizedBox(height: 8.h),
-              Text(
-                dayLabel,
-                style: TextStyle(
-                  color: context.palette.ink.withValues(alpha: 0.6),
-                  fontSize: 12.sp,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  dayLabel,
+                  style: TextStyle(
+                    color: context.palette.ink.withValues(alpha: 0.65),
+                    fontSize: 12.sp,
+                  ),
                 ),
               ),
             ],
+            ),
           );
         }).toList(),
       ),
@@ -377,7 +390,7 @@ class _StatCard extends StatelessWidget {
             subtitle,
             style: TextStyle(
               color: context.palette.ink.withValues(alpha: 0.65),
-              fontSize: 11.sp,
+              fontSize: 12.sp,
             ),
           ),
         ],

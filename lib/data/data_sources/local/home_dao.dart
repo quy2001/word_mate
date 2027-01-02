@@ -13,30 +13,46 @@ class HomeDao {
   /// Hôm nay chưa học thì chuỗi vẫn giữ nguyên tới hết ngày.
   Future<int> getDayStreak() async {
     final db = await _appDatabase.database;
-    final result = await db.rawQuery('''
-      SELECT date(created_at, 'unixepoch', 'localtime') as day FROM Cards
-      UNION
-      SELECT date(review_ts, 'unixepoch', 'localtime') as day FROM ReviewHistory
-      UNION
-      SELECT date(created_at, 'unixepoch', 'localtime') as day FROM Sentences
-    ''');
-    final activeDays = result.map((row) => row['day']).whereType<String>().toSet();
-
     final now = DateTime.now();
-    String dayKey(int daysAgo) {
-      final d = DateTime(now.year, now.month, now.day - daysAgo);
-      return '${d.year.toString().padLeft(4, '0')}-'
-          '${d.month.toString().padLeft(2, '0')}-'
-          '${d.day.toString().padLeft(2, '0')}';
-    }
+    DateTime day(int daysAgo) => DateTime(now.year, now.month, now.day - daysAgo);
 
-    int daysAgo = activeDays.contains(dayKey(0)) ? 0 : 1;
-    int streak = 0;
-    while (activeDays.contains(dayKey(daysAgo))) {
-      streak++;
-      daysAgo++;
+    // Từ thường được thêm theo đợt: gộp theo 15 phút (múi giờ nào cũng chia hết)
+    // thì chỉ còn vài mốc phải đổi sang ngày
+    final added = await db.rawQuery('''
+      SELECT created_at / 900 AS slot FROM Cards WHERE created_at BETWEEN 0 AND ?1
+      UNION
+      SELECT created_at / 900 FROM Sentences WHERE created_at BETWEEN 0 AND ?1
+    ''', [day(-1).millisecondsSinceEpoch ~/ 1000]);
+    final addedDays = {
+      for (final slot in added.map((row) => row['slot']).whereType<int>())
+        if (DateTime.fromMillisecondsSinceEpoch(slot * 900000) case final at) DateTime(at.year, at.month, at.day),
+    };
+
+    // Lịch sử ôn dài dần theo năm tháng nên chỉ dò ngược tới chỗ chuỗi bị ngắt
+    const step = 30;
+    var streak = 0;
+    for (var from = 0;; from += step) {
+      final row = (await db.rawQuery(
+        'SELECT ${[
+          for (var i = 0; i < step; i++)
+            'EXISTS(SELECT 1 FROM ReviewHistory WHERE review_ts >= ? AND review_ts < ?) AS d$i'
+        ].join(', ')}',
+        [
+          for (var i = from; i < from + step; i++) ...[
+            day(i).millisecondsSinceEpoch ~/ 1000,
+            day(i - 1).millisecondsSinceEpoch ~/ 1000,
+          ],
+        ],
+      )).single;
+      for (var i = 0; i < step; i++) {
+        final isActive = row['d$i'] == 1 || addedDays.contains(day(from + i));
+        if (isActive) {
+          streak++;
+        } else if (from + i > 0) {
+          return streak;
+        }
+      }
     }
-    return streak;
   }
 
   /// Thời điểm đến hạn của các từ đã học ít nhất một lần

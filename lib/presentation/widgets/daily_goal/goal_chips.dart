@@ -21,7 +21,10 @@ class GoalChips extends StatelessWidget {
       alignment: WrapAlignment.center,
       children: goals.map((goal) {
         final isSelected = goal == selectedGoal;
-        return GestureDetector(
+        return Semantics(
+          button: true,
+          selected: isSelected,
+          child: GestureDetector(
           onTap: () => onGoalSelected(goal),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 300),
@@ -53,6 +56,7 @@ class GoalChips extends StatelessWidget {
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
             ),
+          ),
           ),
         );
       }).toList(),

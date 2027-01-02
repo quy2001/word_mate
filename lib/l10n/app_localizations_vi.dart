@@ -12,6 +12,87 @@ class AppLocalizationsVi extends AppLocalizations {
   String get registerSubtitle => 'Người bạn đồng hành học từ vựng ✨';
 
   @override
+  String get avatarFox => 'Cáo';
+
+  @override
+  String get avatarOctopus => 'Bạch tuộc';
+
+  @override
+  String get avatarMoon => 'Mặt trăng';
+
+  @override
+  String get avatarThunder => 'Tia chớp';
+
+  @override
+  String get avatarDarts => 'Phi tiêu';
+
+  @override
+  String get avatarBooks => 'Chồng sách';
+
+  @override
+  String get enterNicknameHint => 'Nhập tên của bạn ở trên để bắt đầu nhé.';
+
+  @override
+  String get decreaseGoal => 'Giảm mục tiêu';
+
+  @override
+  String get increaseGoal => 'Tăng mục tiêu';
+
+  @override
+  String get changeStyle => 'Đổi giao diện';
+
+  @override
+  String get taskReviewLater => 'Ôn lại khi từ đến hạn';
+
+  @override
+  String get wordPacks => 'Bộ từ có sẵn';
+
+  @override
+  String get wordPacksHint => '200 từ thông dụng kèm câu mẫu song ngữ';
+
+  @override
+  String get choosePack => 'Chọn bộ từ có sẵn';
+
+  @override
+  String get viewPack => 'Xem bộ từ có sẵn';
+
+  @override
+  String packProgress(int saved, int count) {
+    return 'Đã có $saved/$count từ';
+  }
+
+  @override
+  String get packNote =>
+      'Mỗi ngày app chỉ đưa ra một phần từ mới theo mục tiêu của bạn, không dồn một lúc.';
+
+  @override
+  String get selectAll => 'Chọn tất cả';
+
+  @override
+  String get deselectAll => 'Bỏ chọn tất cả';
+
+  @override
+  String selectedWords(int count) {
+    return 'Đã chọn $count từ';
+  }
+
+  @override
+  String addPackWords(int count) {
+    return 'Thêm $count từ';
+  }
+
+  @override
+  String get alreadySaved => 'Đã có';
+
+  @override
+  String get packComplete => 'Bạn đã có đủ bộ từ này';
+
+  @override
+  String packAdded(int count, String topic) {
+    return 'Đã thêm $count từ vào chủ đề $topic.';
+  }
+
+  @override
   String get chooseAvatar => 'Chọn ảnh đại diện';
 
   @override
@@ -213,13 +294,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get topics => 'Chủ đề';
 
   @override
+  String get chooseTopic => 'Chọn chủ đề';
+
+  @override
   String get topicNameHint2 => 'Tên chủ đề...';
 
   @override
   String get add => 'Thêm';
-
-  @override
-  String get newLabel => 'Mới';
 
   @override
   String get addToWordy => 'Thêm từ ✨';
@@ -370,6 +451,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get listen => 'Nghe phát âm';
 
   @override
+  String get listenSlowly => 'Nghe chậm';
+
+  @override
   String get close => 'Đóng';
 
   @override
@@ -383,6 +467,20 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get flipHint => 'Chạm vào thẻ để xem nghĩa';
+
+  @override
+  String get cardHint => 'Gợi ý';
+
+  @override
+  String recallStreak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nhớ đúng $count lần liên tiếp',
+      zero: 'Chưa nhớ đúng lần nào gần đây',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get swipeHint => 'Vuốt trái, phải hoặc bấm nút bên dưới';
@@ -421,16 +519,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get welcomeMessage =>
-      'Thêm từ đầu tiên, app sẽ xếp lịch ôn đúng lúc để bạn nhớ lâu.';
+      'Chọn một bộ từ có sẵn hoặc tự thêm từ. App sẽ xếp lịch ôn đúng lúc để bạn nhớ lâu.';
 
   @override
   String get addFirstWord => 'Thêm từ đầu tiên';
 
   @override
   String get editTopic => 'Sửa chủ đề';
-
-  @override
-  String get moreOptions => 'Tuỳ chọn khác';
 
   @override
   String get lookupNotFound =>
@@ -588,38 +683,26 @@ class AppLocalizationsVi extends AppLocalizations {
   String get styleClassic => 'Mặc định';
 
   @override
-  String get styleGarden => 'Vườn hoa';
+  String get styleTerrace => 'Ruộng bậc thang';
 
   @override
-  String get stylePond => 'Hồ sen';
+  String get styleBay => 'Vịnh Hạ Long';
 
   @override
-  String get stylePaper => 'Góc đọc sách';
+  String get styleOldTown => 'Phố cổ Hội An';
 
   @override
-  String get styleNight => 'Trời sao';
+  String get styleRiverNight => 'Đêm hoa đăng';
 
   @override
   String get followClock => 'Tự đổi theo giờ';
 
   @override
   String get followClockHint =>
-      'Sáng vườn hoa, trưa hồ sen, chiều góc đọc sách, tối trời sao';
+      'Sáng ruộng bậc thang, trưa vịnh Hạ Long, chiều phố cổ Hội An, tối đêm hoa đăng';
 
   @override
   String get followClockOff => 'Đã tắt tự đổi giao diện theo giờ.';
-
-  @override
-  String get partMorning => 'Buổi sáng';
-
-  @override
-  String get partNoon => 'Buổi trưa';
-
-  @override
-  String get partAfternoon => 'Buổi chiều';
-
-  @override
-  String get partEvening => 'Buổi tối';
 
   @override
   String get homeWidgets => 'Widget trang chủ';
@@ -856,6 +939,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get listenSentence => 'Nghe câu này';
+
+  @override
+  String get listenSentenceSlowly => 'Nghe chậm câu này';
 
   @override
   String get askIntroduce => 'Từ mới, bạn xem qua nhé';

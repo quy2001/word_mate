@@ -12,6 +12,7 @@ import 'package:word_mate/presentation/views/home/bloc/home_event.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_state.dart';
 import 'package:word_mate/presentation/theme/appearance_cubit.dart';
 import 'package:word_mate/presentation/views/word_detail/word_detail_screen.dart';
+import 'package:word_mate/presentation/views/word_packs/word_packs_screen.dart';
 import 'package:word_mate/presentation/widgets/home/home_widget_list.dart';
 import 'package:word_mate/presentation/widgets/home/scene_home.dart';
 import 'package:word_mate/presentation/widgets/load_error_view.dart';
@@ -38,6 +39,15 @@ class HomeScreen extends StatelessWidget {
     final homeBloc = context.read<HomeBloc>();
     final topicsBloc = context.read<TopicsBloc>();
     final added = await showAddWordBottomSheet(context);
+    if (added != true || homeBloc.isClosed) return;
+    homeBloc.add(LoadHomeDataEvent());
+    topicsBloc.add(LoadTopicsEvent());
+  }
+
+  Future<void> _choosePack(BuildContext context) async {
+    final homeBloc = context.read<HomeBloc>();
+    final topicsBloc = context.read<TopicsBloc>();
+    final added = await Navigator.of(context).push(WordPacksScreen.route());
     if (added != true || homeBloc.isClosed) return;
     homeBloc.add(LoadHomeDataEvent());
     topicsBloc.add(LoadTopicsEvent());
@@ -101,6 +111,8 @@ class HomeScreen extends StatelessWidget {
               child: _RefreshOnResume(
               child: Scaffold(
               extendBody: true,
+              // Bàn phím che thanh menu thay vì đẩy nó lên
+              resizeToAvoidBottomInset: false,
               body: Stack(
                 children: [
                   GradientBackground(
@@ -127,6 +139,7 @@ class HomeScreen extends StatelessWidget {
 
                             final actions = HomeActions(
                               addWord: () => _addWord(context),
+                              choosePack: () => _choosePack(context),
                               review: () => _review(context),
                               learnMore: () => _review(context, extraNew: state.dailyGoal),
                               practice: () => _open(context, PracticeScreen.route()),

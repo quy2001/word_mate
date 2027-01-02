@@ -86,3 +86,7 @@ sentences.tsv (example sentences with Vietnamese translations)
 Sentences and translations by the contributors of Tatoeba (https://tatoeba.org),
 filtered and paired by tool/build_sentences.py. Licensed under Creative Commons
 Attribution 2.0 France (https://creativecommons.org/licenses/by/2.0/fr/).
+
+word_packs.tsv (ready-made word packs)
+
+Written for this app. No third-party content.

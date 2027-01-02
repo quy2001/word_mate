@@ -293,78 +293,142 @@ class _ProgressBar extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(width: 6.w),
-          Container(
-            decoration: BoxDecoration(color: palette.fill(0.1), borderRadius: BorderRadius.circular(24.r)),
-            child: Row(
-              children: [
-                for (final (style, icon) in const [
-                  (AppStyle.garden, Icons.wb_twilight_rounded),
-                  (AppStyle.pond, Icons.wb_sunny_outlined),
-                  (AppStyle.paper, Icons.menu_book_rounded),
-                  (AppStyle.night, Icons.nightlight_outlined),
-                ])
-                  _StyleButton(style: style, icon: icon),
-              ],
-            ),
-          ),
-          SizedBox(width: 6.w),
-          IconButton(
-            style: IconButton.styleFrom(backgroundColor: palette.fill(0.1), fixedSize: Size.square(42.w)),
-            icon: Icon(Icons.palette_outlined, color: palette.ink, size: 20.sp),
-            tooltip: l10n.appearance,
-            onPressed: () => AppearanceScreen.open(context),
-          ),
+          SizedBox(width: 8.w),
+          const _StyleMenu(),
         ],
       ),
     );
   }
 }
 
-class _StyleButton extends StatelessWidget {
-  final AppStyle style;
-  final IconData icon;
+/// Nút đổi giao diện: hiện tên cảnh đang dùng, chạm vào thì thả xuống bốn cảnh và
+/// lối vào màn tuỳ chỉnh.
+class _StyleMenu extends StatelessWidget {
+  static const _scenes = [AppStyle.terrace, AppStyle.bay, AppStyle.oldTown, AppStyle.riverNight];
+  static const _closing = Duration(milliseconds: 120);
 
-  const _StyleButton({required this.style, required this.icon});
+  const _StyleMenu();
 
-  void _select(BuildContext context) {
+  Future<void> _onSelected(BuildContext context, AppStyle style) async {
     final cubit = context.read<AppearanceCubit>();
+    // Mục cuối danh sách dùng giá trị classic để mở màn tuỳ chỉnh
+    if (style == AppStyle.classic) return AppearanceScreen.open(context);
     if (style == cubit.state.style) return;
     if (cubit.state.followsClock) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context)!.followClockOff)),
       );
     }
-    StyleReveal.run(context, () => cubit.selectStyle(style));
+    // Chờ danh sách khép hẳn để không lọt vào hiệu ứng đổi cảnh
+    await Future<void>.delayed(_closing + const Duration(milliseconds: 40));
+    if (context.mounted) StyleReveal.run(context, () => cubit.selectStyle(style));
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final palette = context.palette;
-    final isSelected = style == palette.style;
-    return Tooltip(
-      message: '${style.dayPart(l10n)}: ${style.label(l10n)}',
-      child: Semantics(
-        selected: isSelected,
-        button: true,
-        child: GestureDetector(
-          onTap: () => _select(context),
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 4.w, horizontal: 1.5.w),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeOutBack,
-              width: 35.w,
-              height: 38.w,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? palette.accentStrong : Colors.transparent,
-              ),
-              child: Icon(icon, color: isSelected ? palette.onAccent : palette.ink, size: 19.sp),
+    final label = TextStyle(color: palette.ink, fontSize: 13.sp, fontWeight: FontWeight.w600);
+    return PopupMenuButton<AppStyle>(
+      tooltip: l10n.changeStyle,
+      position: PopupMenuPosition.under,
+      offset: Offset(0, 8.h),
+      popUpAnimationStyle: const AnimationStyle(reverseDuration: _closing),
+      color: palette.sheet,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      clipBehavior: Clip.antiAlias,
+      menuPadding: EdgeInsets.all(6.w),
+      constraints: BoxConstraints(minWidth: 220.w),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20.r),
+        side: BorderSide(color: palette.line(0.12)),
+      ),
+      borderRadius: BorderRadius.circular(26.r),
+      onSelected: (style) => _onSelected(context, style),
+      itemBuilder: (_) => [
+        for (final style in _scenes)
+          PopupMenuItem(
+            value: style,
+            height: 48,
+            padding: EdgeInsets.zero,
+            child: _StyleOption(
+              icon: style.icon,
+              name: style.label(l10n),
+              isSelected: style == palette.style,
             ),
           ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: AppStyle.classic,
+          height: 48,
+          padding: EdgeInsets.zero,
+          child: _StyleOption(icon: Icons.tune_rounded, name: l10n.appearance),
+        ),
+      ],
+      child: Semantics(
+        button: true,
+        hint: l10n.changeStyle,
+        child: Container(
+        constraints: BoxConstraints(minHeight: max(48, 44.w), maxWidth: 190.w),
+        padding: EdgeInsets.symmetric(horizontal: 14.w),
+        decoration: BoxDecoration(color: palette.fill(0.1), borderRadius: BorderRadius.circular(26.r)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.palette_outlined, color: palette.ink, size: 20.sp),
+            SizedBox(width: 8.w),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(palette.style.label(l10n), maxLines: 1, style: label),
+              ),
+            ),
+            SizedBox(width: 2.w),
+            Icon(Icons.expand_more_rounded, color: palette.ink, size: 20.sp),
+          ],
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+class _StyleOption extends StatelessWidget {
+  final IconData icon;
+  final String name;
+  final bool isSelected;
+
+  const _StyleOption({required this.icon, required this.name, this.isSelected = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      selected: isSelected,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: isSelected ? palette.accent.withValues(alpha: 0.16) : null,
+          borderRadius: BorderRadius.circular(14.r),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: palette.ink, size: 22.sp),
+            SizedBox(width: 12.w),
+            Expanded(
+              child: Text(
+                name,
+                style: TextStyle(
+                  color: palette.ink,
+                  fontSize: 15.sp,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+            if (isSelected) Icon(Icons.check_circle_rounded, size: 20.sp, color: palette.accentInk),
+          ],
         ),
       ),
     );

@@ -6,10 +6,10 @@ import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/presentation/motion/entrance.dart';
 import 'package:word_mate/presentation/theme/app_palette.dart';
 
-class _SectionTitle extends StatelessWidget {
+class SectionTitle extends StatelessWidget {
   final String text;
 
-  const _SectionTitle(this.text);
+  const SectionTitle(this.text, {super.key});
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -51,7 +51,7 @@ class WordTypePicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionTitle(l10n.wordType),
+        SectionTitle(l10n.wordType),
         Row(
           children: [
             for (final (i, e) in _types.entries.indexed) ...[
@@ -158,7 +158,7 @@ class SenseList extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _SectionTitle(l10n.pickSense),
+                SectionTitle(l10n.pickSense),
                 for (final sense in senses.take(_max)) _row(context, l10n, sense),
               ],
             ),
@@ -214,179 +214,6 @@ class SenseList extends StatelessWidget {
                 size: 20.r,
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Chọn chủ đề. Có [onCreate] thì thêm được chủ đề mới ngay tại đây.
-class TopicPicker extends StatelessWidget {
-  final List<Map<String, dynamic>> topics;
-  final int? selected;
-  final ValueChanged<int> onSelected;
-  final ValueChanged<String>? onCreate;
-
-  const TopicPicker({
-    super.key,
-    required this.topics,
-    required this.selected,
-    required this.onSelected,
-    this.onCreate,
-  });
-
-  static String _emoji(String name, AppLocalizations l10n) {
-    if (name == l10n.topicCommunication) return '💬';
-    if (name == l10n.topicDailyLife) return '🏡';
-    if (name == l10n.topicWork) return '💼';
-    if (name == l10n.topicTravel) return '✈️';
-    if (name == l10n.topicAcademic) return '🎓';
-    return name == l10n.otherTopic ? '📦' : '🏷️';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionTitle(l10n.topics),
-        Wrap(
-          spacing: 8.w,
-          runSpacing: 8.h,
-          children: [
-            for (final topic in topics) _topicChip(l10n, topic),
-            if (onCreate != null)
-              _Chip(
-                leading: Icon(Icons.add_rounded, color: context.palette.accentLink, size: 18.sp),
-                label: l10n.newLabel,
-                color: context.palette.accentLink,
-                onTap: () => _showNewTopicDialog(context),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _topicChip(AppLocalizations l10n, Map<String, dynamic> topic) {
-    final id = topic['topic_id'] as int;
-    final name = AppUtils.getLocalizedTopicName(topicId: id, rawName: topic['name'] as String, l10n: l10n);
-    return _Chip(
-      leading: ExcludeSemantics(child: Text(_emoji(name, l10n), style: TextStyle(fontSize: 14.sp))),
-      label: name,
-      isSelected: selected == id,
-      onTap: () => onSelected(id),
-    );
-  }
-
-  Future<void> _showNewTopicDialog(BuildContext context) async {
-    final l10n = AppLocalizations.of(context)!;
-    final palette = context.palette;
-    var name = '';
-    final created = await showDialog<bool>(
-      context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.65),
-      builder: (dialogContext) {
-        void submit() {
-          if (name.trim().isNotEmpty) Navigator.of(dialogContext).pop(true);
-        }
-
-        return AlertDialog(
-          scrollable: true,
-          backgroundColor: palette.sheet,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20.r),
-            side: BorderSide(color: palette.line(0.18), width: 1.2),
-          ),
-          title: Text(l10n.newTopic, style: TextStyle(color: palette.ink, fontSize: 18.sp)),
-          content: TextField(
-            autofocus: true,
-            onChanged: (v) => name = v,
-            onSubmitted: (_) => submit(),
-            style: TextStyle(color: palette.ink, fontSize: 16.sp),
-            decoration: InputDecoration(
-              hintText: l10n.topicNameHint2,
-              hintStyle: TextStyle(color: palette.ink.withValues(alpha: 0.65)),
-              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: palette.line(0.2))),
-              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: palette.accent)),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.cancel, style: TextStyle(color: palette.ink.withValues(alpha: 0.7))),
-            ),
-            TextButton(
-              onPressed: submit,
-              child: Text(l10n.add, style: TextStyle(color: palette.accentInk, fontWeight: FontWeight.w600)),
-            ),
-          ],
-        );
-      },
-    );
-    if (created == true && context.mounted) onCreate!(name);
-  }
-}
-
-class _Chip extends StatelessWidget {
-  final Widget leading;
-  final String label;
-  final Color? color;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _Chip({
-    required this.leading,
-    required this.label,
-    this.color,
-    this.isSelected = false,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Pressable(
-          scale: 0.95,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8),
-            decoration: BoxDecoration(
-              color: isSelected ? palette.accent.withValues(alpha: 0.28) : palette.fill(0.06),
-              borderRadius: BorderRadius.circular(20.r),
-              border: Border.all(
-                color: isSelected ? palette.accentInk : (color?.withValues(alpha: 0.5) ?? palette.line(0.1)),
-                width: 1.2,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                leading,
-                SizedBox(width: 6.w),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: color ?? palette.ink.withValues(alpha: isSelected ? 1 : 0.85),
-                      fontSize: 13.5.sp,
-                      fontWeight: isSelected || color != null ? FontWeight.w600 : FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

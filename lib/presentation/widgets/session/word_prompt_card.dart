@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:word_mate/common/utils.dart';
-import 'package:word_mate/core/utils/audio_helper.dart';
 import 'package:word_mate/domain/entities/study_word.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/presentation/theme/app_palette.dart';
-import 'package:word_mate/presentation/widgets/circle_icon_button.dart';
+import 'package:word_mate/presentation/widgets/listen_buttons.dart';
 
 /// Khung nền của phần đề bài.
 class PromptCard extends StatelessWidget {
@@ -63,11 +62,7 @@ class WordPromptCard extends StatelessWidget {
             ),
           ),
           SizedBox(width: 12.w),
-          CircleIconButton(
-            icon: Icons.volume_up_rounded,
-            tooltip: l10n.listen,
-            onPressed: () => AudioHelper().playWord(context, word: word.word),
-          ),
+          ListenButtons(word.word, direction: Axis.vertical),
         ],
       ),
     );

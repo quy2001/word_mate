@@ -55,7 +55,7 @@ class AppearanceCubit extends Cubit<AppearanceState> {
     emit(AppearanceState(
       style: followsClock
           ? AppStyle.at(_now())
-          : AppStyle.values.asNameMap()[saved] ?? AppStyle.classic,
+          : AppStyle.parse(saved),
       followsClock: followsClock,
       classicLayout: HomeLayout.decode(await _settings.getHomeLayout(scene: false), scene: false),
       sceneLayout: HomeLayout.decode(await _settings.getHomeLayout(scene: true), scene: true),

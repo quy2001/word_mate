@@ -104,6 +104,150 @@ abstract class AppLocalizations {
   /// **'Your English vocab companion ✨'**
   String get registerSubtitle;
 
+  /// No description provided for @avatarFox.
+  ///
+  /// In en, this message translates to:
+  /// **'Fox'**
+  String get avatarFox;
+
+  /// No description provided for @avatarOctopus.
+  ///
+  /// In en, this message translates to:
+  /// **'Octopus'**
+  String get avatarOctopus;
+
+  /// No description provided for @avatarMoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Moon'**
+  String get avatarMoon;
+
+  /// No description provided for @avatarThunder.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightning'**
+  String get avatarThunder;
+
+  /// No description provided for @avatarDarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Darts'**
+  String get avatarDarts;
+
+  /// No description provided for @avatarBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Books'**
+  String get avatarBooks;
+
+  /// No description provided for @enterNicknameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your name above to get started.'**
+  String get enterNicknameHint;
+
+  /// No description provided for @decreaseGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower goal'**
+  String get decreaseGoal;
+
+  /// No description provided for @increaseGoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise goal'**
+  String get increaseGoal;
+
+  /// No description provided for @changeStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change style'**
+  String get changeStyle;
+
+  /// No description provided for @taskReviewLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Review words when they are due'**
+  String get taskReviewLater;
+
+  /// No description provided for @wordPacks.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready-made word packs'**
+  String get wordPacks;
+
+  /// No description provided for @wordPacksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'200 common words with example sentences'**
+  String get wordPacksHint;
+
+  /// No description provided for @choosePack.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a word pack'**
+  String get choosePack;
+
+  /// No description provided for @viewPack.
+  ///
+  /// In en, this message translates to:
+  /// **'View the word pack'**
+  String get viewPack;
+
+  /// No description provided for @packProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{saved}/{count} words added'**
+  String packProgress(int saved, int count);
+
+  /// No description provided for @packNote.
+  ///
+  /// In en, this message translates to:
+  /// **'You get only a few new words a day, based on your goal, so it never piles up.'**
+  String get packNote;
+
+  /// No description provided for @selectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAll;
+
+  /// No description provided for @deselectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get deselectAll;
+
+  /// No description provided for @selectedWords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedWords(int count);
+
+  /// No description provided for @addPackWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {count, plural, =1{1 word} other{{count} words}}'**
+  String addPackWords(int count);
+
+  /// No description provided for @alreadySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get alreadySaved;
+
+  /// No description provided for @packComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'You have every word in this pack'**
+  String get packComplete;
+
+  /// No description provided for @packAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count, plural, =1{1 word} other{{count} words}} to {topic}.'**
+  String packAdded(int count, String topic);
+
   /// No description provided for @chooseAvatar.
   ///
   /// In en, this message translates to:
@@ -458,6 +602,12 @@ abstract class AppLocalizations {
   /// **'Topics'**
   String get topics;
 
+  /// No description provided for @chooseTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a topic'**
+  String get chooseTopic;
+
   /// No description provided for @topicNameHint2.
   ///
   /// In en, this message translates to:
@@ -469,12 +619,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add'**
   String get add;
-
-  /// No description provided for @newLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'New'**
-  String get newLabel;
 
   /// No description provided for @addToWordy.
   ///
@@ -764,6 +908,12 @@ abstract class AppLocalizations {
   /// **'Listen'**
   String get listen;
 
+  /// No description provided for @listenSlowly.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen slowly'**
+  String get listenSlowly;
+
   /// No description provided for @close.
   ///
   /// In en, this message translates to:
@@ -793,6 +943,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap the card to see the meaning'**
   String get flipHint;
+
+  /// No description provided for @cardHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hint'**
+  String get cardHint;
+
+  /// No description provided for @recallStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Not recalled yet} =1{Recalled once in a row} other{Recalled {count} times in a row}}'**
+  String recallStreak(int count);
 
   /// No description provided for @swipeHint.
   ///
@@ -851,7 +1013,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeMessage.
   ///
   /// In en, this message translates to:
-  /// **'Add your first word. We will remind you to review it at the right time.'**
+  /// **'Pick a ready-made word pack or add your own words. The app schedules reviews so you remember them.'**
   String get welcomeMessage;
 
   /// No description provided for @addFirstWord.
@@ -865,12 +1027,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit topic'**
   String get editTopic;
-
-  /// No description provided for @moreOptions.
-  ///
-  /// In en, this message translates to:
-  /// **'More options'**
-  String get moreOptions;
 
   /// No description provided for @lookupNotFound.
   ///
@@ -1130,29 +1286,29 @@ abstract class AppLocalizations {
   /// **'Default'**
   String get styleClassic;
 
-  /// No description provided for @styleGarden.
+  /// No description provided for @styleTerrace.
   ///
   /// In en, this message translates to:
-  /// **'Flower garden'**
-  String get styleGarden;
+  /// **'Rice terraces'**
+  String get styleTerrace;
 
-  /// No description provided for @stylePond.
+  /// No description provided for @styleBay.
   ///
   /// In en, this message translates to:
-  /// **'Lotus pond'**
-  String get stylePond;
+  /// **'Ha Long Bay'**
+  String get styleBay;
 
-  /// No description provided for @stylePaper.
+  /// No description provided for @styleOldTown.
   ///
   /// In en, this message translates to:
-  /// **'Reading nook'**
-  String get stylePaper;
+  /// **'Hoi An old town'**
+  String get styleOldTown;
 
-  /// No description provided for @styleNight.
+  /// No description provided for @styleRiverNight.
   ///
   /// In en, this message translates to:
-  /// **'Starry night'**
-  String get styleNight;
+  /// **'River lanterns'**
+  String get styleRiverNight;
 
   /// No description provided for @followClock.
   ///
@@ -1163,7 +1319,7 @@ abstract class AppLocalizations {
   /// No description provided for @followClockHint.
   ///
   /// In en, this message translates to:
-  /// **'Garden in the morning, pond at noon, reading nook in the afternoon, stars at night'**
+  /// **'Rice terraces in the morning, Ha Long Bay at noon, Hoi An in the afternoon, river lanterns at night'**
   String get followClockHint;
 
   /// No description provided for @followClockOff.
@@ -1171,30 +1327,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Style no longer changes with the time of day.'**
   String get followClockOff;
-
-  /// No description provided for @partMorning.
-  ///
-  /// In en, this message translates to:
-  /// **'Morning'**
-  String get partMorning;
-
-  /// No description provided for @partNoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Midday'**
-  String get partNoon;
-
-  /// No description provided for @partAfternoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Afternoon'**
-  String get partAfternoon;
-
-  /// No description provided for @partEvening.
-  ///
-  /// In en, this message translates to:
-  /// **'Evening'**
-  String get partEvening;
 
   /// No description provided for @homeWidgets.
   ///
@@ -1609,6 +1741,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Listen to this sentence'**
   String get listenSentence;
+
+  /// No description provided for @listenSentenceSlowly.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to this sentence slowly'**
+  String get listenSentenceSlowly;
 
   /// No description provided for @askIntroduce.
   ///

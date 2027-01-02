@@ -27,13 +27,25 @@ class BackupRepositoryImpl implements BackupRepository {
 
   Future<void> _autoBackup() async {
     try {
+      if (_savedChanges == null && await _isSavedBefore()) return;
+      // Lấy giờ trước khi đọc: dữ liệu đổi sau đó thì vẫn mới hơn bản này
+      final time = DateTime.now();
       final snapshot = await _dao.snapshot(unlessChanges: _savedChanges);
       if (snapshot == null) return;
-      await _store.write(snapshot.tables);
+      await _store.write(snapshot.tables, now: time);
       _savedChanges = snapshot.changes;
     } catch (e) {
       debugPrint('Auto backup error: $e');
     }
+  }
+
+  /// Lần mở app trước đã sao lưu và từ đó dữ liệu không đổi, nên khỏi đọc lại hết.
+  Future<bool> _isSavedBefore() async {
+    final latest = (await _store.list()).firstOrNull;
+    // Giờ máy từng bị chỉnh tới tương lai thì không tin được
+    if (latest == null || latest.time.isAfter(DateTime.now())) return false;
+    // Giờ sửa file có thể bị làm tròn xuống tới giây
+    return (await _dao.modifiedAt()).add(const Duration(seconds: 1)).isBefore(latest.time);
   }
 
   @override

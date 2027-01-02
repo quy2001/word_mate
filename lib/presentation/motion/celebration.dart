@@ -70,10 +70,10 @@ class _RainPainter extends CustomPainter {
 
   static List<Color> _colors(AppStyle style) => switch (style) {
         AppStyle.classic => const [Color(0xFF9D63FF), Color(0xFF2FE3D6), Color(0xFFFFC46B), Color(0xFFFF8FB3), Color(0xFF6FE08D)],
-        AppStyle.garden => const [Color(0xFFF08FA6), Color(0xFFF8C6D0), Color(0xFF8E92CF), Color(0xFFF3B65A), Color(0xFF7FB86F)],
-        AppStyle.pond => const [Color(0xFFF7B3C8), Color(0xFFFFDCE6), Color(0xFFE0709A), Color(0xFFD9C6F2)],
-        AppStyle.paper => const [Color(0xFFD98A3D), Color(0xFFC05F3A), Color(0xFFE8B65A), Color(0xFF8E8A4C)],
-        AppStyle.night => const [Color(0xFFFFE08A), Color(0xFFC3B7FF), Color(0xFFFFFFFF), Color(0xFF8F88F0)],
+        AppStyle.terrace => const [Color(0xFFF5C542), Color(0xFFE59F2C), Color(0xFFFFE28A), Color(0xFF7FB86F), Color(0xFFB9CF7A)],
+        AppStyle.bay => const [Color(0xFF45B7B4), Color(0xFFD9582E), Color(0xFFE9933A), Color(0xFF8FD3EE)],
+        AppStyle.oldTown => const [Color(0xFFE23D32), Color(0xFFF29A2E), Color(0xFF9B4FC0), Color(0xFF2F9E8F), Color(0xFFE8558A)],
+        AppStyle.riverNight => const [Color(0xFFFFC46B), Color(0xFFFF8FB1), Color(0xFFFFF0C4), Color(0xFFD79BFF)],
       };
 
   /// Bắn lên từ hai góc dưới. Vị trí và vận tốc tính theo phần của màn hình.
@@ -126,9 +126,9 @@ class _RainPainter extends CustomPainter {
           RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: s, height: s * 0.62), const Radius.circular(1.5)),
           paint,
         );
-      case AppStyle.night:
+      case AppStyle.riverNight:
         canvas.drawPath(starPath(Offset.zero, s * 0.7), paint);
-      case AppStyle.garden || AppStyle.pond || AppStyle.paper:
+      case AppStyle.terrace || AppStyle.bay || AppStyle.oldTown:
         canvas.drawPath(petalPath(s * 1.3), paint);
     }
   }

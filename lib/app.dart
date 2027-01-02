@@ -10,6 +10,7 @@ import 'package:word_mate/domain/repositories/backup_repository.dart';
 import 'package:word_mate/domain/services/study_reminder.dart';
 import 'package:word_mate/injector.dart';
 import 'package:word_mate/presentation/home_widget/home_widget_sync.dart';
+import 'package:word_mate/presentation/keyboard.dart';
 import 'package:word_mate/presentation/views/settings/bloc/locale_bloc.dart';
 import 'package:word_mate/presentation/views/settings/bloc/locale_event.dart';
 import 'package:word_mate/presentation/views/settings/bloc/locale_state.dart';
@@ -32,6 +33,7 @@ class _AppState extends State<App> {
   late final StreamSubscription<AppearanceState> _styleChanges;
   final _loading = EasyLoading.init();
   Timer? _styleTimer;
+  Timer? _backupTimer;
 
   @override
   void initState() {
@@ -50,7 +52,8 @@ class _AppState extends State<App> {
       },
     );
     reminder.sync();
-    backup.autoBackup();
+    // Đọc toàn bộ dữ liệu nên đợi trang chủ hiện xong, khỏi bắt nó xếp hàng chờ
+    _backupTimer = Timer(const Duration(seconds: 4), backup.autoBackup);
     // Vẽ sẵn ảnh cho widget khi app đã lên hình, và mỗi khi đổi giao diện
     _homeWidget.syncSoon();
     _styleChanges = _appearance.stream.listen((_) => _homeWidget.syncSoon());
@@ -68,6 +71,7 @@ class _AppState extends State<App> {
   @override
   void dispose() {
     _styleTimer?.cancel();
+    _backupTimer?.cancel();
     _styleChanges.cancel();
     _lifecycle.dispose();
     super.dispose();
@@ -101,7 +105,8 @@ class _AppState extends State<App> {
               themeAnimationStyle: AnimationStyle.noAnimation,
               routerConfig: AppRouter.router,
               debugShowCheckedModeBanner: false,
-              builder: (context, child) => StyleReveal(child: _loading(context, child)),
+              scrollBehavior: const AppScrollBehavior(),
+              builder: (context, child) => KeyboardDismisser(child: StyleReveal(child: _loading(context, child))),
               locale: localeState.locale,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,

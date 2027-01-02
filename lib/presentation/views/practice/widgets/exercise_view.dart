@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:word_mate/core/utils/audio_helper.dart';
+import 'package:word_mate/presentation/widgets/circle_icon_button.dart';
+import 'package:word_mate/presentation/widgets/listen_buttons.dart';
 import 'package:word_mate/domain/services/exercise_builder.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/presentation/motion/entrance.dart';
@@ -60,8 +62,8 @@ class _ExerciseViewState extends State<ExerciseView> {
   /// Báo ngay trong đề bài, vì thông báo nổi sẽ che mất nút ở chân màn hình.
   bool _isMute = false;
 
-  Future<void> _play() async {
-    final isHeard = await AudioHelper().play(_exercise.word.word);
+  Future<void> _play({bool isSlow = false}) async {
+    final isHeard = await AudioHelper().play(_exercise.word.word, isSlow: isSlow);
     if (mounted && _isMute == isHeard) setState(() => _isMute = !isHeard);
   }
 
@@ -148,18 +150,29 @@ class _ExerciseViewState extends State<ExerciseView> {
         return PromptCard(
           child: Column(
             children: [
-              Pressable(
-                child: IconButton.filled(
-                  tooltip: l10n.listen,
-                  onPressed: _play,
-                  iconSize: 36.sp,
-                  padding: EdgeInsets.all(18.w),
-                  style: IconButton.styleFrom(
-                    backgroundColor: palette.accentStrong,
-                    foregroundColor: palette.onAccent,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 16.w,
+                children: [
+                  Pressable(
+                    child: IconButton.filled(
+                      tooltip: l10n.listen,
+                      onPressed: _play,
+                      iconSize: 36.sp,
+                      padding: EdgeInsets.all(18.w),
+                      style: IconButton.styleFrom(
+                        backgroundColor: palette.accentStrong,
+                        foregroundColor: palette.onAccent,
+                      ),
+                      icon: const Icon(Icons.volume_up_rounded),
+                    ),
                   ),
-                  icon: const Icon(Icons.volume_up_rounded),
-                ),
+                  CircleIconButton(
+                    icon: slowListenIcon,
+                    tooltip: l10n.listenSlowly,
+                    onPressed: () => _play(isSlow: true),
+                  ),
+                ],
               ),
               SizedBox(height: 10.h),
               Text(word.meaning, textAlign: TextAlign.center, style: note),
@@ -184,7 +197,9 @@ class _ExerciseViewState extends State<ExerciseView> {
     switch (_exercise.kind) {
       case ExerciseKind.introduce:
         return [
-          if (_exercise.word.example.isNotEmpty)
+          if (_exercise.sentence case final sentence?)
+            HighlightedSentence(sentence)
+          else if (_exercise.word.example.isNotEmpty)
             Text(
               _exercise.word.example,
               style: TextStyle(color: context.palette.ink.withValues(alpha: 0.8), fontSize: 15.sp, height: 1.4),

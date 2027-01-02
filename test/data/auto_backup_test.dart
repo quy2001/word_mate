@@ -58,6 +58,33 @@ void main() {
     expect((await repo.autoBackups()).single.words, 3);
   });
 
+  test('mở lại app: dữ liệu chưa đổi thì không lưu lại, có đổi hoặc giờ máy sai thì vẫn lưu', () async {
+    BackupRepositoryImpl relaunch() => BackupRepositoryImpl(BackupDao(db.app));
+    await addData();
+    await repo.autoBackup();
+    final first = (await repo.autoBackups()).single;
+    final file = await dbFile();
+
+    file.setLastModifiedSync(first.time.subtract(const Duration(minutes: 5)));
+    await relaunch().autoBackup();
+    expect((await repo.autoBackups()).single.path, first.path);
+
+    // Ghi trong cùng giây với lần sao lưu: không chắc đã có trong đó nên lưu lại
+    await db.cards.addCard(word: 'cat', meaning: 'mèo');
+    file.setLastModifiedSync(first.time);
+    await relaunch().autoBackup();
+    final second = (await repo.autoBackups()).single;
+    expect(second.words, 3);
+
+    // Bản cũ mang giờ tương lai vì đồng hồ từng bị chỉnh
+    final future = DateTime.now().add(const Duration(days: 30)).millisecondsSinceEpoch;
+    File(second.path).renameSync(join(dirname(second.path), 'auto_${future}_3.json.gz'));
+    await db.cards.addCard(word: 'cow', meaning: 'bò');
+    file.setLastModifiedSync(DateTime.now().subtract(const Duration(days: 1)));
+    await relaunch().autoBackup();
+    expect([for (final b in await repo.autoBackups()) b.words], contains(4));
+  });
+
   test('dữ liệu trống: khôi phục y nguyên mọi bảng', () async {
     await addData();
     final before = await dump();

@@ -1,6 +1,8 @@
+import 'dart:math';
 import 'dart:ui';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:word_mate/presentation/responsive/screen_fit.dart';
@@ -18,6 +20,8 @@ import 'package:word_mate/presentation/widgets/load_error_view.dart';
 import 'package:word_mate/presentation/widgets/topics/add_topic_card.dart';
 import 'package:word_mate/presentation/widgets/topics/topic_card.dart';
 import 'package:word_mate/presentation/widgets/topics/wiggle_wrapper.dart';
+import 'package:word_mate/presentation/views/word_packs/word_packs_screen.dart';
+import 'package:word_mate/presentation/widgets/word_packs/word_pack_tile.dart';
 
 class TopicsView extends StatelessWidget {
   const TopicsView({super.key});
@@ -40,7 +44,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
   late final TextEditingController _searchController = TextEditingController(
     text: context.read<TopicsBloc>().state.searchQuery,
   );
-  bool _isDeleteMode = false;
+  bool _isEditMode = false;
 
   @override
   void dispose() {
@@ -52,13 +56,8 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return GestureDetector(
-      onTap: () {
-        if (_isDeleteMode) {
-          setState(() {
-            _isDeleteMode = false;
-          });
-        }
-      },
+      // Không ở chế độ sửa thì nhường cú chạm để đóng bàn phím
+      onTap: _isEditMode ? () => setState(() => _isEditMode = false) : null,
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: context.sidePadding(20.w, ContentWidth.grid)),
@@ -78,6 +77,7 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
             ),
             child: TextField(
               controller: _searchController,
+              textInputAction: TextInputAction.search,
               onChanged: (value) {
                 context.read<TopicsBloc>().add(SearchTopicsEvent(value));
               },
@@ -98,7 +98,22 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
               ),
             ),
           ),
-          SizedBox(height: 20.h),
+          SizedBox(height: 12.h),
+          WordPackTile(
+            icon: Icons.auto_stories_rounded,
+            title: l10n.wordPacks,
+            note: l10n.wordPacksHint,
+            onTap: () async {
+              setState(() => _isEditMode = false);
+              final topicsBloc = context.read<TopicsBloc>();
+              final homeBloc = context.read<HomeBloc>();
+              final added = await Navigator.of(context).push(WordPacksScreen.route());
+              if (added != true || topicsBloc.isClosed) return;
+              topicsBloc.add(LoadTopicsEvent());
+              homeBloc.add(LoadHomeDataEvent());
+            },
+          ),
+          SizedBox(height: 16.h),
 
           // Grid List
           Expanded(
@@ -120,8 +135,8 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                 final topicsCount = state.topics.length;
                 return GridView.builder(
                   physics: const BouncingScrollPhysics(),
-                  // Chừa chỗ cho thanh menu nổi che hàng cuối
-                  padding: EdgeInsets.only(bottom: 120.h),
+                  // Chừa chỗ cho thanh menu nổi hoặc bàn phím che hàng cuối
+                  padding: EdgeInsets.only(bottom: max(120.h, MediaQuery.viewInsetsOf(context).bottom + 16.h)),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: context.columns(ContentWidth.grid, minWidth: 165, atLeast: 2),
                     mainAxisSpacing: 16.h,
@@ -156,23 +171,24 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                       fade: false,
                       child: Pressable(
                         child: WiggleWrapper(
-                      animate: _isDeleteMode && topicId != -1,
+                      animate: _isEditMode && topicId != -1,
                       child: TopicCard(
                         name: name,
                         wordCount: wordCount,
                         themeColor: themeColor,
-                        isDeleteMode: _isDeleteMode && topicId != -1,
+                        isEditMode: _isEditMode && topicId != -1,
                         onLongPress: () {
-                          if (!_isDeleteMode) {
+                          if (!_isEditMode) {
+                            HapticFeedback.mediumImpact();
                             setState(() {
-                              _isDeleteMode = true;
+                              _isEditMode = true;
                             });
                           }
                         },
                         onTap: () async {
-                          if (_isDeleteMode) {
+                          if (_isEditMode) {
                             setState(() {
-                              _isDeleteMode = false;
+                              _isEditMode = false;
                             });
                           } else {
                             await context.push(
@@ -194,13 +210,16 @@ class _TopicsViewContentState extends State<_TopicsViewContent> {
                         },
                         onEdit: topicId == -1
                             ? null
-                            : () => _showTopicDialog(
+                            : () {
+                                setState(() => _isEditMode = false);
+                                _showTopicDialog(
                                   context,
                                   topicId: topicId,
                                   rawName: rawName,
                                   displayName: name,
                                   colorHex: colorHex,
-                                ),
+                                );
+                              },
                         onDelete: topicId == -1 ? null : () {
                           _showDeleteConfirmationDialog(context, topicId, name);
                         },

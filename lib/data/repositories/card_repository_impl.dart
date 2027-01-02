@@ -34,6 +34,23 @@ class CardRepositoryImpl implements CardRepository {
   }
 
   @override
+  Future<void> addCards(List<NewCard> cards, {required int topicId}) {
+    final nowTs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return _dao.insertCards([
+      for (final card in cards)
+        {
+          'word': card.word,
+          'meaning': card.meaning,
+          'type': card.type,
+          'topic_id': topicId,
+          'ipa': card.ipa,
+          'example': card.example,
+          'created_at': nowTs,
+        },
+    ]);
+  }
+
+  @override
   Future<List<Map<String, dynamic>>> getTopics() {
     return _dao.getTopics();
   }

@@ -83,9 +83,9 @@ class _StatCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: context.palette.ink.withValues(alpha: 0.65),
-              fontSize: 11.sp,
+              fontSize: 12.sp,
               fontWeight: FontWeight.w600,
-              letterSpacing: 1.0,
+              letterSpacing: 0.6,
             ),
           ),
         ],

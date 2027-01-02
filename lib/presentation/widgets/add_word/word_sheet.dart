@@ -184,7 +184,7 @@ class SheetButton extends StatelessWidget {
           gradient: isPrimary
               ? LinearGradient(
                   colors: isFilled
-                      ? [palette.accent, palette.accentDeep]
+                      ? [palette.accentStrong, palette.accentDeep]
                       : [palette.fill(0.1), palette.fill(0.1)],
                 )
               : null,

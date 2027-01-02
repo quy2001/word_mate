@@ -148,10 +148,10 @@ class WordTreePainter extends CustomPainter {
   const WordTreePainter(this.growth, this.style, {this.grow = 1, this.shake}) : super(repaint: shake);
 
   List<Color> get _leaves => switch (style) {
-        AppStyle.garden => const [Color(0xFF5C9A5E), Color(0xFFF08FA6), Color(0xFF7FB86F), Color(0xFFF8C6D0)],
-        AppStyle.pond => const [Color(0xFFE0709A), Color(0xFFF7B3C8), Color(0xFF6BAE86), Color(0xFFFFDCE6)],
-        AppStyle.paper => const [Color(0xFFD98A3D), Color(0xFFC05F3A), Color(0xFFE8B65A), Color(0xFF8E8A4C)],
-        AppStyle.night => const [Color(0xFF8F88F0), Color(0xFFC3B7FF), Color(0xFF5FA8B8), Color(0xFFF3DCA0)],
+        AppStyle.terrace => const [Color(0xFF5C9A5E), Color(0xFFF0B93C), Color(0xFF7FB86F), Color(0xFFFFE28A)],
+        AppStyle.bay => const [Color(0xFF3F9E96), Color(0xFFE9933A), Color(0xFF6BAE86), Color(0xFFF4C58A)],
+        AppStyle.oldTown => const [Color(0xFFD98A3D), Color(0xFFC05F3A), Color(0xFFE8B65A), Color(0xFF8E8A4C)],
+        AppStyle.riverNight => const [Color(0xFF8F88F0), Color(0xFFC3B7FF), Color(0xFF5FA8B8), Color(0xFFF3DCA0)],
         AppStyle.classic => const [Color(0xFF9D63FF), Color(0xFFD7B8FF), Color(0xFF2FBFB4), Color(0xFFFF9FC0)],
       };
 
@@ -176,7 +176,7 @@ class WordTreePainter extends CustomPainter {
     final density = 0.45 + 0.55 * growth.progress;
     final random = Random(21);
     final bark = Paint()
-      ..color = style == AppStyle.night || style == AppStyle.classic
+      ..color = style == AppStyle.riverNight || style == AppStyle.classic
           ? const Color(0xFF9B7B78)
           : const Color(0xFF7C5440)
       ..strokeCap = StrokeCap.round;

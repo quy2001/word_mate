@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:word_mate/presentation/widgets/register/avatar_option.dart';
 
 class AvatarSelector extends StatelessWidget {
   final List<String> avatars;
@@ -24,7 +25,9 @@ class AvatarSelector extends StatelessWidget {
       alignment: WrapAlignment.center,
       children: avatars.map((avatar) {
         final isSelected = avatar == selectedAvatar;
-        return GestureDetector(
+        return AvatarOption(
+          path: avatar,
+          isSelected: isSelected,
           onTap: () => onAvatarSelected(avatar),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 300),

@@ -32,7 +32,8 @@ class GoalAdjuster extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _buildArrowButton(
-            icon: Icons.chevron_left,
+            icon: Icons.remove_rounded,
+            label: l10n.decreaseGoal,
             onTap: onDecrease,
           ),
           Column(
@@ -57,7 +58,8 @@ class GoalAdjuster extends StatelessWidget {
             ],
           ),
           _buildArrowButton(
-            icon: Icons.chevron_right,
+            icon: Icons.add_rounded,
+            label: l10n.increaseGoal,
             onTap: onIncrease,
           ),
         ],
@@ -65,8 +67,11 @@ class GoalAdjuster extends StatelessWidget {
     );
   }
 
-  Widget _buildArrowButton({required IconData icon, required VoidCallback onTap}) {
-    return GestureDetector(
+  Widget _buildArrowButton({required IconData icon, required String label, required VoidCallback onTap}) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.all(12.w),
@@ -82,6 +87,7 @@ class GoalAdjuster extends StatelessWidget {
           color: Colors.white,
           size: 24.sp,
         ),
+      ),
       ),
     );
   }

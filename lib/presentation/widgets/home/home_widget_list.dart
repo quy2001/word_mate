@@ -26,6 +26,7 @@ import 'package:word_mate/presentation/widgets/home/word_tree_card.dart';
 /// Các việc widget trang chủ có thể yêu cầu.
 class HomeActions {
   final VoidCallback addWord;
+  final VoidCallback choosePack;
   final VoidCallback review;
   final VoidCallback learnMore;
   final VoidCallback practice;
@@ -34,6 +35,7 @@ class HomeActions {
 
   const HomeActions({
     required this.addWord,
+    required this.choosePack,
     required this.review,
     required this.learnMore,
     required this.practice,
@@ -63,7 +65,7 @@ class HomeWidgetList extends StatelessWidget {
 
     // Kèm chiều cao ước chừng để hai cột dài gần bằng nhau
     final children = <(Widget, int)>[];
-    final welcome = (WelcomeCard(onAddWord: actions.addWord), 190);
+    final welcome = (WelcomeCard(onAddWord: actions.addWord, onChoosePack: actions.choosePack), 240);
     var welcomed = false;
     for (final type in visible) {
       // Chưa có từ thì chưa có gì để luyện
@@ -173,6 +175,7 @@ class HomeWidgetList extends StatelessWidget {
             onOpenWord: actions.openWord,
           ),
         HomeWidgetType.tasks => TodayTasksCard(
+            hasWords: state.totalWordsSaved > 0,
             dueLearned: state.dueLearnedCount,
             learnedToday: state.todayLearnedCount,
             dailyGoal: state.dailyGoal,

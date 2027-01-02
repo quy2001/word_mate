@@ -13,10 +13,9 @@ import 'package:word_mate/presentation/views/word_detail/bloc/word_detail_state.
 import 'package:word_mate/presentation/views/word_detail/word_usage_section.dart';
 import 'package:word_mate/presentation/widgets/register/gradient_background.dart';
 import 'package:word_mate/presentation/widgets/button_widget.dart';
-import 'package:word_mate/presentation/widgets/circle_icon_button.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:word_mate/common/index.dart';
-import 'package:word_mate/core/utils/audio_helper.dart';
+import 'package:word_mate/presentation/widgets/listen_buttons.dart';
 import 'package:word_mate/presentation/views/edit_word/edit_word_bottom_sheet.dart';
 
 class WordDetailScreen extends StatelessWidget {
@@ -86,6 +85,8 @@ class _WordDetailViewState extends State<_WordDetailView> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
+      // Màn này không có ô nhập; bảng sửa từ tự tránh bàn phím
+      resizeToAvoidBottomInset: false,
       body: GradientBackground(
         child: BlocConsumer<WordDetailBloc, WordDetailState>(
           listener: (context, state) {
@@ -233,14 +234,7 @@ class _WordDetailViewState extends State<_WordDetailView> {
                                           ),
                                           SizedBox(width: 8.w),
                                         ],
-                                        CircleIconButton(
-                                          icon: Icons.volume_up_rounded,
-                                          tooltip: l10n.listen,
-                                          onPressed: () => AudioHelper().playWord(
-                                            context,
-                                            word: word,
-                                          ),
-                                        ),
+                                        ListenButtons(word),
                                         ],
                                       ),
                                     SizedBox(height: 16.h),

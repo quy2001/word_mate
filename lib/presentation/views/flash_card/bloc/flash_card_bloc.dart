@@ -77,7 +77,7 @@ class FlashCardBloc extends Bloc<FlashCardEvent, FlashCardState> {
     final newHistory = List<bool>.from(state.swipeHistory)..add(event.isKnown);
     if (state.currentIndex >= state.cards.length - 1) {
       emit(state.copyWith(
-        status: FlashCardStatus.finished, 
+        status: FlashCardStatus.finished,
         currentIndex: state.currentIndex + 1,
         swipeHistory: newHistory,
       ));
@@ -125,7 +125,8 @@ class FlashCardBloc extends Bloc<FlashCardEvent, FlashCardState> {
     if (state.status != FlashCardStatus.finished) return;
     final unknown = [
       for (var i = 0; i < state.swipeHistory.length; i++)
-        if (!state.swipeHistory[i]) state.cards[i],
+        // Vừa trả lời chưa nhớ nên chuỗi nhớ đúng đã về 0
+        if (!state.swipeHistory[i]) {...state.cards[i], 'streak': 0},
     ];
     if (unknown.isEmpty) return;
     _reviews.clear();

@@ -1,5 +1,7 @@
 import 'package:word_mate/domain/entities/review_snapshot.dart';
 
+typedef NewCard = ({String word, String meaning, String type, String ipa, String example});
+
 abstract class CardRepository {
   Future<int> addCard({
     required String word,
@@ -10,6 +12,9 @@ abstract class CardRepository {
     String? audioPath,
     String? example,
   });
+
+  /// Thêm nhiều từ một lúc: hoặc vào hết, hoặc không từ nào.
+  Future<void> addCards(List<NewCard> cards, {required int topicId});
   Future<List<Map<String, dynamic>>> getTopics();
   Future<int?> findTopicId(String name);
   Future<int> addTopic({required String name, String? colorHex});

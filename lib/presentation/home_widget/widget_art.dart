@@ -12,7 +12,7 @@ class WidgetArt {
   static const tall = Size(380, 460);
 
   /// Tăng khi hình vẽ thay đổi, để không dùng lại ảnh cũ còn lưu trên máy.
-  static const version = 2;
+  static const version = 3;
 
   static Future<Uint8List> render(AppPalette palette, Size size, {required int learned, required int goal}) async {
     final recorder = PictureRecorder();

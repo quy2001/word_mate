@@ -7,6 +7,7 @@ import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/presentation/views/edit_word/bloc/edit_word_bloc.dart';
 import 'package:word_mate/presentation/views/edit_word/bloc/edit_word_event.dart';
 import 'package:word_mate/presentation/views/edit_word/bloc/edit_word_state.dart';
+import 'package:word_mate/presentation/widgets/add_word/topic_picker.dart';
 import 'package:word_mate/presentation/widgets/add_word/word_card.dart';
 import 'package:word_mate/presentation/widgets/add_word/word_pickers.dart';
 import 'package:word_mate/presentation/widgets/add_word/word_sheet.dart';

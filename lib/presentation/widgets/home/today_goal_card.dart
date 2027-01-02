@@ -55,7 +55,11 @@ class TodayGoalCard extends StatelessWidget {
                   colors: context.palette.goalColors,
                   progress: progress,
                 ),
-              child: Center(
+              // Máy đặt chữ to thì thu lại cho lọt trong vòng
+              child: Padding(
+                padding: EdgeInsets.all(14.w),
+                child: FittedBox(
+                fit: BoxFit.scaleDown,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -72,10 +76,11 @@ class TodayGoalCard extends StatelessWidget {
                       '/$dailyGoal',
                       style: TextStyle(
                         color: context.palette.ink.withValues(alpha: 0.65),
-                        fontSize: 11.sp,
+                        fontSize: 12.sp,
                       ),
                     ),
                   ],
+                ),
                 ),
               ),
               ),

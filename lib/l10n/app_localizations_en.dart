@@ -12,6 +12,99 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registerSubtitle => 'Your English vocab companion ✨';
 
   @override
+  String get avatarFox => 'Fox';
+
+  @override
+  String get avatarOctopus => 'Octopus';
+
+  @override
+  String get avatarMoon => 'Moon';
+
+  @override
+  String get avatarThunder => 'Lightning';
+
+  @override
+  String get avatarDarts => 'Darts';
+
+  @override
+  String get avatarBooks => 'Books';
+
+  @override
+  String get enterNicknameHint => 'Enter your name above to get started.';
+
+  @override
+  String get decreaseGoal => 'Lower goal';
+
+  @override
+  String get increaseGoal => 'Raise goal';
+
+  @override
+  String get changeStyle => 'Change style';
+
+  @override
+  String get taskReviewLater => 'Review words when they are due';
+
+  @override
+  String get wordPacks => 'Ready-made word packs';
+
+  @override
+  String get wordPacksHint => '200 common words with example sentences';
+
+  @override
+  String get choosePack => 'Choose a word pack';
+
+  @override
+  String get viewPack => 'View the word pack';
+
+  @override
+  String packProgress(int saved, int count) {
+    return '$saved/$count words added';
+  }
+
+  @override
+  String get packNote =>
+      'You get only a few new words a day, based on your goal, so it never piles up.';
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get deselectAll => 'Clear selection';
+
+  @override
+  String selectedWords(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String addPackWords(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return 'Add $_temp0';
+  }
+
+  @override
+  String get alreadySaved => 'Added';
+
+  @override
+  String get packComplete => 'You have every word in this pack';
+
+  @override
+  String packAdded(int count, String topic) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words',
+      one: '1 word',
+    );
+    return 'Added $_temp0 to $topic.';
+  }
+
+  @override
   String get chooseAvatar => 'Choose your avatar';
 
   @override
@@ -273,13 +366,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topics => 'Topics';
 
   @override
+  String get chooseTopic => 'Choose a topic';
+
+  @override
   String get topicNameHint2 => 'Topic name...';
 
   @override
   String get add => 'Add';
-
-  @override
-  String get newLabel => 'New';
 
   @override
   String get addToWordy => 'Add word ✨';
@@ -442,6 +535,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listen => 'Listen';
 
   @override
+  String get listenSlowly => 'Listen slowly';
+
+  @override
   String get close => 'Close';
 
   @override
@@ -455,6 +551,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get flipHint => 'Tap the card to see the meaning';
+
+  @override
+  String get cardHint => 'Hint';
+
+  @override
+  String recallStreak(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Recalled $count times in a row',
+      one: 'Recalled once in a row',
+      zero: 'Not recalled yet',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get swipeHint => 'Swipe left or right, or use the buttons below';
@@ -517,16 +628,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeMessage =>
-      'Add your first word. We will remind you to review it at the right time.';
+      'Pick a ready-made word pack or add your own words. The app schedules reviews so you remember them.';
 
   @override
   String get addFirstWord => 'Add first word';
 
   @override
   String get editTopic => 'Edit topic';
-
-  @override
-  String get moreOptions => 'More options';
 
   @override
   String get lookupNotFound =>
@@ -723,38 +831,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get styleClassic => 'Default';
 
   @override
-  String get styleGarden => 'Flower garden';
+  String get styleTerrace => 'Rice terraces';
 
   @override
-  String get stylePond => 'Lotus pond';
+  String get styleBay => 'Ha Long Bay';
 
   @override
-  String get stylePaper => 'Reading nook';
+  String get styleOldTown => 'Hoi An old town';
 
   @override
-  String get styleNight => 'Starry night';
+  String get styleRiverNight => 'River lanterns';
 
   @override
   String get followClock => 'Change with the time of day';
 
   @override
   String get followClockHint =>
-      'Garden in the morning, pond at noon, reading nook in the afternoon, stars at night';
+      'Rice terraces in the morning, Ha Long Bay at noon, Hoi An in the afternoon, river lanterns at night';
 
   @override
   String get followClockOff => 'Style no longer changes with the time of day.';
-
-  @override
-  String get partMorning => 'Morning';
-
-  @override
-  String get partNoon => 'Midday';
-
-  @override
-  String get partAfternoon => 'Afternoon';
-
-  @override
-  String get partEvening => 'Evening';
 
   @override
   String get homeWidgets => 'Home widgets';
@@ -1003,6 +1099,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listenSentence => 'Listen to this sentence';
+
+  @override
+  String get listenSentenceSlowly => 'Listen to this sentence slowly';
 
   @override
   String get askIntroduce => 'A new word, take a look';

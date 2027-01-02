@@ -134,7 +134,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   List<Color> get goalColors => goal.isEmpty ? [accent, accent] : goal;
 
   /// Màu nhấn dùng cho chữ và biểu tượng nằm trên thẻ.
-  Color get accentInk => style == AppStyle.classic ? accent : accentSoft;
+  Color get accentInk => style == AppStyle.classic ? accentLink : accentSoft;
 
   Color get successSurface =>
       style == AppStyle.classic ? const Color(0xFF1B3B3B) : success.withValues(alpha: 0.14);
@@ -164,9 +164,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     goal: [Color(0xFF6FE08D), Color(0xFF3DDC84)],
     warning: Color(0xFFFFAB40),
     danger: Color(0xFFF87171),
-    dangerText: Color(0xFFFF8A8A),
+    dangerText: Color(0xFFFFB6B6),
     badge: Color(0xFFFF6B6B),
-    badgeText: Color(0xFFFF9B9B),
+    badgeText: Color(0xFFFFB6B6),
     navIcon: Color(0xFF9E9E9E),
     navLabel: Color(0xFFBDBDBD),
     navMark: Color(0xFFFF9800),
@@ -174,8 +174,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     solidCard: false,
   );
 
-  static const garden = AppPalette._scene(
-    style: AppStyle.garden,
+  static const terrace = AppPalette._scene(
+    style: AppStyle.terrace,
     brightness: Brightness.light,
     background: [Color(0xFFE6EDD3), Color(0xFFDDE7C8)],
     ink: Color(0xFF191A0F),
@@ -189,23 +189,23 @@ class AppPalette extends ThemeExtension<AppPalette> {
     navMark: Color(0xFFD98A2B),
   );
 
-  static const pond = AppPalette._scene(
-    style: AppStyle.pond,
+  static const bay = AppPalette._scene(
+    style: AppStyle.bay,
     brightness: Brightness.light,
-    background: [Color(0xFFFBE0E8), Color(0xFFF5D0DD)],
-    ink: Color(0xFF301019),
-    accent: Color(0xFFA83260),
-    accentDeep: Color(0xFF86244A),
-    card: Color(0xFFFFF3F6),
-    sheet: Color(0xFFFFEFF4),
-    positive: Color(0xFF0F5D63),
+    background: [Color(0xFFDDF0F1), Color(0xFFCCE6EA)],
+    ink: Color(0xFF0B2128),
+    accent: Color(0xFF17637A),
+    accentDeep: Color(0xFF124F63),
+    card: Color(0xFFF5FBFB),
+    sheet: Color(0xFFECF7F8),
+    positive: Color(0xFF17593F),
     warning: Color(0xFF7D4600),
     danger: Color(0xFFA31F18),
-    navMark: Color(0xFF2E9C96),
+    navMark: Color(0xFFE0762E),
   );
 
-  static const paper = AppPalette._scene(
-    style: AppStyle.paper,
+  static const oldTown = AppPalette._scene(
+    style: AppStyle.oldTown,
     brightness: Brightness.light,
     background: [Color(0xFFF0E1C9), Color(0xFFEBD8C0)],
     ink: Color(0xFF20150C),
@@ -219,8 +219,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
     navMark: Color(0xFFD99A2B),
   );
 
-  static const night = AppPalette._scene(
-    style: AppStyle.night,
+  static const riverNight = AppPalette._scene(
+    style: AppStyle.riverNight,
     brightness: Brightness.dark,
     background: [Color(0xFF0B0B17), Color(0xFF17143A)],
     ink: Color(0xFFF5F4FF),
@@ -237,10 +237,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   static AppPalette of(AppStyle style) => switch (style) {
         AppStyle.classic => classic,
-        AppStyle.garden => garden,
-        AppStyle.pond => pond,
-        AppStyle.paper => paper,
-        AppStyle.night => night,
+        AppStyle.terrace => terrace,
+        AppStyle.bay => bay,
+        AppStyle.oldTown => oldTown,
+        AppStyle.riverNight => riverNight,
       };
 
   /// Font duy nhất của app, có đủ tiếng Việt và ký hiệu phiên âm.

@@ -101,16 +101,16 @@ void main() {
       await db.cards.reviewCard(cardId: ids[1], rating: 5);
       await sync.sync();
       expect(widgets.sent.last['days'][0], containsPair('progress', startsWith('2/')));
-      expect(widgets.sent.last['looks'][0]['wide'], startsWith('widget_v2_classic_wide_1_'));
+      expect(widgets.sent.last['looks'][0]['wide'], startsWith('widget_v3_classic_wide_1_'));
       expect(images(), before);
 
       // Giao diện mới chưa có ảnh nào thì giữ nguyên widget, mở lại app mới đổi
-      await appearance.selectStyle(AppStyle.pond);
+      await appearance.selectStyle(AppStyle.bay);
       await sync.sync();
       expect(widgets.sent, hasLength(2));
       canDraw = true;
       await sync.sync();
-      expect(widgets.sent.last['looks'][0]['wide'], startsWith('widget_v2_pond_wide_2_'));
+      expect(widgets.sent.last['looks'][0]['wide'], startsWith('widget_v3_bay_wide_2_'));
     });
 
     test('chưa có từ nào thì mời thêm từ', () async {
@@ -137,7 +137,7 @@ void main() {
       await db.cards.addCard(word: 'cat', meaning: 'mèo');
       await sync.sync();
       await settings.saveLocale('en');
-      await appearance.selectStyle(AppStyle.pond);
+      await appearance.selectStyle(AppStyle.bay);
       await sync.sync();
       expect(widgets.sent.last['days'][0], containsPair('due', '1 to review'));
       expect(widgets.sent.last['looks'], hasLength(1));
@@ -147,7 +147,7 @@ void main() {
       final looks = widgets.sent.last['looks'] as List;
       expect(looks.map((l) => l['fromHour']), AppStyle.clock.keys);
 
-      await appearance.selectStyle(AppStyle.night);
+      await appearance.selectStyle(AppStyle.riverNight);
       await sync.sync();
       await settings.saveLocale('vi');
       await sync.sync();
@@ -175,8 +175,8 @@ void main() {
   test('giao diện theo giờ đúng ở các mốc', () {
     AppStyle at(int hour) => AppStyle.at(DateTime(2026, 12, 27, hour));
     expect([0, 4, 5, 10, 11, 14, 15, 18, 19, 23].map(at), [
-      AppStyle.night, AppStyle.night, AppStyle.garden, AppStyle.garden, AppStyle.pond,
-      AppStyle.pond, AppStyle.paper, AppStyle.paper, AppStyle.night, AppStyle.night,
+      AppStyle.riverNight, AppStyle.riverNight, AppStyle.terrace, AppStyle.terrace, AppStyle.bay,
+      AppStyle.bay, AppStyle.oldTown, AppStyle.oldTown, AppStyle.riverNight, AppStyle.riverNight,
     ]);
   });
 }

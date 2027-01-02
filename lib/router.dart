@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:word_mate/presentation/keyboard.dart';
 import 'package:word_mate/presentation/views/daily_goal/daily_goal_screen.dart';
 import 'package:word_mate/presentation/views/home/home_screen.dart';
 import 'package:word_mate/presentation/views/register/register_screen.dart';
@@ -18,6 +19,7 @@ class AppRouter {
 
   static void setupRouter({required bool isRegistered}) {
     router = GoRouter(
+      observers: [KeyboardRouteObserver()],
       initialLocation: isRegistered ? '/home' : '/',
       routes: [
         GoRoute(

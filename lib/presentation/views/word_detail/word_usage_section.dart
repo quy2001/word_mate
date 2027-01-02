@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:word_mate/core/utils/audio_helper.dart';
+import 'package:word_mate/presentation/widgets/listen_buttons.dart';
 import 'package:word_mate/domain/entities/example_sentence.dart';
 import 'package:word_mate/domain/repositories/dictionary_repository.dart';
 import 'package:word_mate/domain/repositories/sentence_repository.dart';
@@ -110,17 +110,16 @@ class _WordUsageSectionState extends State<WordUsageSection> {
           SizedBox(height: 6.h),
           if (_own.isEmpty) Text(l10n.noOwnSentences, style: TextStyle(color: faded, fontSize: 14.sp)),
           for (final sentence in _own)
-            Row(
+            // Ba nút nằm dưới câu, để câu có trọn bề ngang
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
+                SizedBox(
+                  width: double.infinity,
                   child: Text(sentence.text, style: TextStyle(color: palette.ink, fontSize: 16.sp, height: 1.35)),
                 ),
-                IconButton(
-                  tooltip: l10n.listenSentence,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.volume_up_rounded, color: faded, size: 20.sp),
-                  onPressed: () => AudioHelper().playWord(context, word: sentence.text),
-                ),
+                SentenceListenButtons(sentence.text),
                 IconButton(
                   tooltip: l10n.deleteSentence,
                   visualDensity: VisualDensity.compact,

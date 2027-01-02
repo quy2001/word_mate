@@ -61,7 +61,10 @@ class ButtonWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final primaryColor = this.primaryColor ?? context.palette.accent;
     final bool isEnabled = onPressed != null;
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      enabled: isEnabled,
+      child: GestureDetector(
       onTap: onPressed,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
@@ -111,6 +114,7 @@ class ButtonWidget extends StatelessWidget {
             ],
           ],
         ),
+      ),
       ),
     );
   }

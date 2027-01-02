@@ -20,6 +20,9 @@ import 'package:word_mate/domain/repositories/dictionary_repository.dart';
 import 'package:word_mate/data/data_sources/local/local_dictionary.dart';
 import 'package:word_mate/domain/repositories/home_repository.dart';
 import 'package:word_mate/domain/repositories/sentence_repository.dart';
+import 'package:word_mate/domain/repositories/word_pack_repository.dart';
+import 'package:word_mate/data/repositories/word_pack_repository_impl.dart';
+import 'package:word_mate/presentation/views/word_packs/word_packs_cubit.dart';
 import 'package:word_mate/data/data_sources/local/sentence_dao.dart';
 import 'package:word_mate/data/repositories/sentence_repository_impl.dart';
 import 'package:word_mate/presentation/views/practice/practice_cubit.dart';
@@ -85,6 +88,7 @@ Future<void> configureDependencies() async {
       ));
   injector.registerLazySingleton<HomeRepository>(() => HomeRepositoryImpl(injector()));
   injector.registerLazySingleton<DictionaryRepository>(() => LocalDictionary());
+  injector.registerLazySingleton<WordPackRepository>(() => WordPackRepositoryImpl(injector(), injector()));
   injector.registerLazySingleton<SentenceRepository>(() => SentenceRepositoryImpl(SentenceDao(injector())));
 
   // UseCases
@@ -98,6 +102,7 @@ Future<void> configureDependencies() async {
 
   // Blocs
   injector.registerFactory<PracticeCubit>(() => PracticeCubit(injector(), injector()));
+  injector.registerFactory<WordPacksCubit>(() => WordPacksCubit(injector()));
   injector.registerFactory<UseWordCubit>(() => UseWordCubit(injector(), injector()));
   injector.registerFactory<RegisterBloc>(() => RegisterBloc(injector()));
   injector.registerFactory<DailyGoalBloc>(() => DailyGoalBloc(injector()));

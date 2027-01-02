@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:word_mate/core/data_state.dart';
+import 'package:word_mate/gen/assets.gen.dart';
 import 'package:word_mate/domain/usecases/save_user_profile_usecase.dart';
 import 'package:word_mate/presentation/views/register/bloc/register_event.dart';
 import 'package:word_mate/presentation/views/register/bloc/register_state.dart';
@@ -7,7 +8,8 @@ import 'package:word_mate/presentation/views/register/bloc/register_state.dart';
 class RegisterBloc extends Bloc<RegisterEvent, RegisterState> {
   final SaveUserProfileUseCase _saveUserProfileUseCase;
 
-  RegisterBloc(this._saveUserProfileUseCase) : super(const RegisterState()) {
+  /// Chọn sẵn một ảnh để người dùng mới chỉ cần nhập tên.
+  RegisterBloc(this._saveUserProfileUseCase) : super(RegisterState(selectedAvatar: Assets.images.fox.path)) {
     on<SelectAvatarEvent>(_onSelectAvatar);
     on<UpdateNicknameEvent>(_onUpdateNickname);
     on<SubmitRegisterEvent>(_onSubmitRegister);

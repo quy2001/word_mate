@@ -23,6 +23,9 @@ import 'package:word_mate/domain/usecases/get_home_data_usecase.dart';
 import 'package:word_mate/domain/usecases/get_topics_usecase.dart';
 import 'package:word_mate/presentation/views/flash_card/bloc/flash_card_bloc.dart';
 import 'package:word_mate/presentation/views/flash_card/flash_card_screen.dart';
+import 'package:word_mate/presentation/views/flash_card/widgets/flash_card_face.dart';
+import 'package:word_mate/presentation/views/flash_card/widgets/flash_card_widget.dart';
+import 'package:word_mate/presentation/widgets/session/highlighted_sentence.dart';
 import 'package:word_mate/presentation/views/word_detail/word_detail_screen.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_bloc.dart';
 import 'package:word_mate/presentation/views/home/bloc/home_event.dart';
@@ -36,7 +39,6 @@ import 'package:word_mate/presentation/views/word_detail/bloc/word_detail_bloc.d
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:word_mate/presentation/views/settings/bloc/locale_state.dart';
-import 'package:word_mate/presentation/views/register/register_screen.dart';
 import 'package:word_mate/presentation/views/register/bloc/register_bloc.dart';
 import 'package:word_mate/domain/usecases/save_user_profile_usecase.dart';
 import 'package:word_mate/domain/usecases/get_stats_usecase.dart';
@@ -68,6 +70,18 @@ import 'package:word_mate/presentation/views/practice/widgets/exercise_view.dart
 import 'package:word_mate/presentation/views/use_word/use_word_cubit.dart';
 import 'package:word_mate/presentation/views/use_word/use_word_screen.dart';
 
+import 'package:word_mate/domain/entities/word_pack.dart';
+import 'package:word_mate/data/repositories/word_pack_repository_impl.dart';
+import 'package:word_mate/presentation/keyboard.dart';
+import 'package:word_mate/presentation/widgets/add_word/topic_picker.dart';
+import 'package:word_mate/presentation/widgets/add_word/word_sheet.dart';
+import 'package:word_mate/presentation/views/register/register_screen.dart';
+import 'package:word_mate/presentation/widgets/topics/topic_card.dart';
+import 'package:word_mate/presentation/widgets/bottom_nav/custom_bottom_nav.dart';
+import 'package:word_mate/presentation/views/word_packs/word_packs_cubit.dart';
+import 'package:word_mate/presentation/views/word_packs/word_packs_screen.dart';
+import 'package:word_mate/presentation/widgets/word_packs/word_pack_tile.dart';
+
 import '../helpers/test_database.dart';
 
 /// Font mặc định của môi trường test rộng gấp đôi font thật, gây tràn layout giả.
@@ -81,6 +95,13 @@ Future<void> _loadFont() async {
 }
 
 void main() {
+
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  // Kho câu dùng chung giữa các test: nạp sẵn ngoài đồng hồ giả, nếu không các
+  // test sau sẽ chờ mãi kết quả gắn với đồng hồ của test đã xong.
+  setUpAll(() => FakeDictionary().examples('window'));
+
   setUpAll(_loadFont);
 
   late TestDatabase db;
@@ -108,6 +129,7 @@ void main() {
       ..registerFactory(() => FlashCardBloc(db.cards))
       ..registerSingleton<SentenceRepository>(db.sentences)
       ..registerFactory(() => PracticeCubit(db.cards, dictionary))
+      ..registerFactory(() => WordPacksCubit(WordPackRepositoryImpl(db.cards, dictionary)))
       ..registerFactory(() => UseWordCubit(db.sentences, dictionary))
       ..registerFactory(() => TopicsBloc(GetTopicsUseCase(db.cards), db.cards))
       ..registerFactory(() => StatsBloc(GetStatsUseCase(HomeRepositoryImpl(db.homeDao))))
@@ -140,7 +162,7 @@ void main() {
       ..devicePixelRatio = 1
       ..physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, __) => home)]);
+    final router = GoRouter(observers: [KeyboardRouteObserver()], routes: [GoRoute(path: '/', builder: (_, __) => home)]);
     await tester.pumpWidget(BlocProvider.value(
       value: injector<AppearanceCubit>(),
       child: ScreenFit(
@@ -149,6 +171,8 @@ void main() {
           builder: (_, state) => MaterialApp.router(
             theme: AppPalette.of(state.style).themeData,
             themeAnimationStyle: AnimationStyle.noAnimation,
+            scrollBehavior: const AppScrollBehavior(),
+            builder: (_, child) => KeyboardDismisser(child: child!),
             locale: Locale(language),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -282,9 +306,11 @@ void main() {
       await tester.ensureVisible(sense);
       await tester.pump();
       await tester.tap(sense);
-      await tester.ensureVisible(find.text('Mới'));
+      await tester.ensureVisible(find.text('Chọn chủ đề'));
       await tester.pump();
-      await tester.tap(find.text('Mới'));
+      await tester.tap(find.text('Chọn chủ đề'));
+      await pumpDb(tester);
+      await tester.tap(find.text('Chủ đề mới'));
       await pumpDb(tester);
       await tester.enterText(find.byType(TextField).last, 'Thể thao');
       await tester.tap(find.text('Thêm'));
@@ -296,7 +322,63 @@ void main() {
       expect(card['topic_id'], await tester.runAsync(() => db.cards.findTopicId('Thể thao')));
     });
 
-    for (final style in [AppStyle.classic, AppStyle.garden]) {
+    testWidgets('chủ đề: nhiều hay ít bảng vẫn cao như nhau, tìm không dấu rồi chọn', (tester) async {
+      await openSheet(tester, showAddWordBottomSheet);
+      final few = tester.getSize(find.byType(WordSheet));
+      await tester.tapAt(const Offset(195, 5));
+      await pumpDb(tester);
+      await tester.runAsync(() async {
+        for (var i = 0; i < 40; i++) {
+          await db.cards.addTopic(name: 'Chủ đề số $i');
+        }
+        await db.cards.addTopic(name: 'Ẩm thực');
+      });
+      await openSheet(tester, showAddWordBottomSheet);
+      expect(tester.getSize(find.byType(WordSheet)), few);
+
+      await tester.enterText(find.byType(TextField).first, 'fast');
+      await tester.enterText(find.byType(TextField).last, 'nhanh');
+      await pumpDb(tester);
+      await tester.ensureVisible(find.text('Chọn chủ đề'));
+      await tester.pump();
+      await tester.tap(find.text('Chọn chủ đề'));
+      await pumpDb(tester);
+      final list = tester.getSize(find.byType(BottomSheet).last);
+      await tester.enterText(find.byType(TextField).last, 'am thuc');
+      await pumpDb(tester);
+      expect(tester.getSize(find.byType(BottomSheet).last), list);
+      expect(find.text('Chủ đề số 1'), findsNothing);
+      await tester.tap(find.text('Ẩm thực'));
+      await pumpDb(tester);
+      expect(find.text('Ẩm thực'), findsOneWidget);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.tap(find.text('Thêm từ ✨'));
+      await pumpDb(tester);
+      final card = (await tester.runAsync(() => db.cardDao.getCards()))!.single;
+      expect(card['topic_id'], await tester.runAsync(() => db.cards.findTopicId('Ẩm thực')));
+    });
+
+    testWidgets('chủ đề: ô chọn cao như nhau khi chưa đọc xong, khi có và khi chọn rồi', (tester) async {
+      final heights = <double>{};
+      for (final (count, selected) in const [(0, null), (0, 3), (6, null), (6, 3), (100, 3)]) {
+        await show(
+          tester,
+          Scaffold(
+            body: Column(children: [
+              TopicPicker(
+                topics: [for (var i = 1; i <= count; i++) {'topic_id': i, 'name': 'Tên chủ đề rất là dài số $i ' * 3}],
+                selected: selected,
+                onSelected: (_) {},
+              ),
+            ]),
+          ),
+        );
+        heights.add(tester.getSize(find.byType(TopicPicker)).height);
+      }
+      expect(heights, hasLength(1));
+    });
+
+    for (final style in [AppStyle.classic, AppStyle.terrace]) {
       testWidgets('${style.name}: chữ to, đổi cỡ màn hình, có bàn phím, không tràn', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = 1.3;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -354,6 +436,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final style in [AppStyle.classic, AppStyle.bay]) {
+    testWidgets('${style.name}: chữ máy to gấp đôi, cả 4 mục đều không tràn', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.runAsync(() async {
+        await injector<AppearanceCubit>().selectStyle(style);
+        await db.cards.addCard(word: 'internationalization', meaning: 'sự quốc tế hoá', type: 'noun', topicId: 1);
+      });
+      await show(tester, BlocProvider(create: (_) => LocaleBloc(injector()), child: const HomeScreen()));
+      expect(tester.takeException(), isNull, reason: 'Trang chủ');
+      for (final tab in ['Chủ đề', 'Thống kê', 'Cài đặt']) {
+        await tester.tap(find.text(tab).last);
+        await pumpDb(tester);
+        expect(tester.takeException(), isNull, reason: tab);
+      }
+    });
+  }
+
   testWidgets('màn đăng ký: đổi ngôn ngữ bằng lá cờ, biệt danh đang gõ còn nguyên', (tester) async {
     injector.registerFactory(() => RegisterBloc(SaveUserProfileUseCase(injector())));
     tester.view
@@ -375,7 +475,11 @@ void main() {
       ),
     ));
     await pumpDb(tester);
+    // Ảnh đã chọn sẵn, chỉ còn thiếu tên và có lời nhắc
+    expect(find.textContaining('Nhập tên của bạn'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'An');
+    await tester.pump();
+    expect(find.textContaining('Nhập tên của bạn'), findsNothing);
     await tester.ensureVisible(find.byTooltip('Ngôn ngữ'));
     await pumpDb(tester);
     await tester.tap(find.byTooltip('Ngôn ngữ'));
@@ -422,7 +526,7 @@ void main() {
       });
     }
 
-    for (final style in [AppStyle.classic, AppStyle.night]) {
+    for (final style in [AppStyle.classic, AppStyle.riverNight]) {
       testWidgets('${style.name}: xoay và chia màn hình khi đang mở, chữ to, không tràn', (tester) async {
         late int id;
         await tester.runAsync(() async {
@@ -533,7 +637,7 @@ void main() {
       }
     }
 
-    for (final style in [AppStyle.classic, AppStyle.garden]) {
+    for (final style in [AppStyle.classic, AppStyle.terrace]) {
       for (final words in [0, 1, 6]) {
         testWidgets('${style.name}, $words từ', (tester) async {
           int? id;
@@ -673,6 +777,125 @@ void main() {
       expect(find.text('cat'), findsOneWidget);
     });
 
+    testWidgets('gợi ý: hiện câu tiếng Anh, chưa lộ nghĩa, không lật thẻ; mặt sau có bản dịch', (tester) async {
+      await tester.runAsync(() => db.cards.addCard(word: 'window', meaning: 'cửa sổ', type: 'noun'));
+      await show(tester, const FlashCardScreen());
+      expect(find.text('Danh từ'), findsOneWidget);
+      expect(find.byTooltip('Chưa nhớ đúng lần nào gần đây'), findsOneWidget);
+      expect(find.byType(HighlightedSentence), findsNothing);
+
+      await tester.tap(find.text('Gợi ý'));
+      await pumpDb(tester);
+      final hint = tester.widget<HighlightedSentence>(find.byType(HighlightedSentence));
+      expect(hint.sentence.usedForm.toLowerCase(), startsWith('window'));
+      expect(hint.sentence.translation, isNotEmpty);
+      expect(find.text(hint.sentence.translation), findsNothing);
+      expect(find.text('cửa sổ'), findsNothing);
+
+      await tester.tap(find.text('window'));
+      await pumpDb(tester);
+      expect(find.text('cửa sổ'), findsOneWidget);
+      expect(find.text(hint.sentence.translation), findsOneWidget);
+    });
+
+    testWidgets('kéo thẻ thì hiện dấu theo hướng kéo, thả ra thì mất', (tester) async {
+      await tester.runAsync(() => db.cards.addCard(word: 'cat', meaning: 'mèo'));
+      await show(tester, const FlashCardScreen());
+      final drag = await tester.startGesture(tester.getCenter(find.text('cat')));
+      await drag.moveBy(const Offset(-30, 0));
+      await drag.moveBy(const Offset(-50, 0));
+      await tester.pump();
+      expect(find.text('Chưa nhớ'), findsNWidgets(2));
+      expect(find.text('Đã nhớ'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 300));
+      await drag.up();
+      await pumpDb(tester);
+      expect(find.text('Chưa nhớ'), findsOneWidget);
+      expect(find.text('1/1'), findsOneWidget);
+    });
+
+    testWidgets('máy bật giảm chuyển động: thẻ đứng yên hẳn, vẫn lật và trả lời được', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await tester.runAsync(() => db.cards.addCard(word: 'cat', meaning: 'mèo'));
+      await show(tester, const FlashCardScreen());
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.tap(find.text('cat'));
+      await pumpDb(tester);
+      expect(find.text('mèo'), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.tap(find.text('Đã nhớ'));
+      await pumpDb(tester);
+      expect(find.text('Bạn nhớ 1/1 từ'), findsOneWidget);
+    });
+
+    testWidgets('tranh trên thẻ theo giao diện, nhớ thêm từ thì nở thêm, hoàn tác thì bớt', (tester) async {
+      await tester.runAsync(() async {
+        await injector<AppearanceCubit>().selectStyle(AppStyle.bay);
+        for (final w in ['a1', 'b1', 'c1']) {
+          await db.cards.addCard(word: w, meaning: 'm');
+        }
+      });
+      await show(tester, const FlashCardScreen());
+      SceneView scene() => tester.widget(find.byType(SceneView));
+      expect(scene().style, AppStyle.bay);
+      expect((scene().learned, scene().goal), (0, 3));
+      await tester.tap(find.text('Đã nhớ'));
+      await pumpDb(tester);
+      expect((scene().initialLearned, scene().learned), (0, 1));
+      await tester.tap(find.text('Chưa nhớ'));
+      await pumpDb(tester);
+      expect((scene().initialLearned, scene().learned), (1, 1));
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byTooltip('Hoàn tác'));
+        await pumpDb(tester);
+      }
+      expect(scene().learned, 0);
+    });
+
+    testWidgets('từ không có câu mẫu thì không mời gợi ý', (tester) async {
+      await tester.runAsync(() => db.cards.addCard(word: 'zzqx', meaning: 'nghĩa'));
+      await show(tester, const FlashCardScreen());
+      expect(find.text('Gợi ý').hitTestable(), findsNothing);
+    });
+
+    testWidgets('thấy mép tối đa hai thẻ phía sau, hết dần khi gần xong', (tester) async {
+      await tester.runAsync(() async {
+        for (final w in ['a1', 'b1', 'c1']) {
+          await db.cards.addCard(word: w, meaning: 'm', type: 'verb');
+        }
+      });
+      await show(tester, const FlashCardScreen());
+      for (final beneath in [2, 1, 0]) {
+        expect(find.byType(FlashCardBack), findsNWidgets(beneath));
+        await tester.tap(find.text('Đã nhớ').hitTestable().evaluate().isEmpty ? find.textContaining('Đã nhớ') : find.text('Đã nhớ'));
+        await pumpDb(tester);
+      }
+    });
+
+    for (final style in AppStyle.values) {
+      testWidgets('${style.name}: máy nhỏ, chữ to gấp đôi, xoay ngang, hai mặt không tràn', (tester) async {
+        await tester.runAsync(() async {
+          await injector<AppearanceCubit>().selectStyle(style);
+          await db.cards.addCard(word: 'misunderstanding', meaning: 'sự hiểu lầm giữa hai bên', type: 'noun', ipa: '/ˌmɪsʌndərˈstændɪŋ/', example: 'It was a misunderstanding.');
+        });
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await show(tester, const FlashCardScreen());
+        for (final size in const [Size(320, 568), Size(740, 360), Size(1024, 1366)]) {
+          tester.view.physicalSize = size;
+          await pumpDb(tester);
+          expect(tester.takeException(), isNull, reason: 'mặt trước $size');
+          await tester.tapAt(tester.getTopLeft(find.byType(FlashCardWidget)) + const Offset(8, 60));
+          await pumpDb(tester);
+          expect(find.text('sự hiểu lầm giữa hai bên'), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'mặt sau $size');
+          await tester.tapAt(tester.getTopLeft(find.byType(FlashCardWidget)) + const Offset(8, 60));
+          await pumpDb(tester);
+        }
+      });
+    }
+
     testWidgets('chủ đề trống không báo hoàn thành', (tester) async {
       await show(tester, const FlashCardScreen(topicId: 3));
       expect(find.text('Chưa có từ nào'), findsOneWidget);
@@ -719,7 +942,7 @@ void main() {
       return exercise;
     }
 
-    for (final style in [AppStyle.classic, AppStyle.garden]) {
+    for (final style in [AppStyle.classic, AppStyle.terrace]) {
       testWidgets('${style.name}: làm hết phiên trên máy nhỏ, chữ to, qua đủ kiểu bài', (tester) async {
         await tester.runAsync(() async {
           await injector<AppearanceCubit>().selectStyle(style);
@@ -941,19 +1164,186 @@ void main() {
     expect(find.text('Phỏng vấn'), findsOneWidget);
   });
 
-  testWidgets('đổi tên chủ đề từ menu', (tester) async {
+  group('bàn phím', () {
+    bool isTyping(WidgetTester tester) => tester.testTextInput.isVisible;
+
+    Future<void> openTopics(WidgetTester tester) async {
+      await show(tester, const HomeScreen());
+      await tester.tap(find.text('Chủ đề'));
+      await pumpDb(tester);
+    }
+
+    Future<void> type(WidgetTester tester, [Finder? field]) async {
+      await tester.tap(field ?? find.byType(TextField));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await pumpDb(tester);
+      expect(isTyping(tester), isTrue);
+    }
+
+    testWidgets('tab chủ đề: thanh menu đứng yên, chạm ngoài hoặc kéo thì đóng', (tester) async {
+      await openTopics(tester);
+      final bar = tester.getRect(find.byType(CustomBottomNav));
+      await type(tester);
+      expect(tester.getRect(find.byType(CustomBottomNav)), bar);
+
+      await tester.tapAt(const Offset(5, 300)); // lề trống
+      await pumpDb(tester);
+      expect(isTyping(tester), isFalse);
+
+      await type(tester);
+      await tester.drag(find.byType(GridView), const Offset(0, -60));
+      await pumpDb(tester);
+      expect(isTyping(tester), isFalse);
+    });
+
+    testWidgets('tab chủ đề: hàng cuối cuộn lên được trên bàn phím', (tester) async {
+      await openTopics(tester);
+      await type(tester);
+      final grid = tester.state<ScrollableState>(
+          find.descendant(of: find.byType(GridView), matching: find.byType(Scrollable)));
+      grid.position.jumpTo(grid.position.maxScrollExtent);
+      await pumpDb(tester);
+      expect(tester.getBottomLeft(find.byType(TopicCard).last).dy, lessThanOrEqualTo(844 - 336));
+    });
+
+    testWidgets('mở chủ đề khi đang tìm rồi quay lại thì bàn phím không bật lại', (tester) async {
+      await openTopics(tester);
+      await type(tester);
+      await tester.tap(find.text('Bộ từ có sẵn'));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await pumpDb(tester);
+      expect(isTyping(tester), isFalse);
+      await tester.tap(find.byTooltip('Trở về'));
+      await pumpDb(tester);
+      expect(find.byType(WordPacksScreen), findsNothing);
+      expect(isTyping(tester), isFalse);
+    });
+
+    testWidgets('danh sách từ: cất nút thêm khi gõ, chạm ngoài thì đóng và hiện lại', (tester) async {
+      await show(tester, const TopicWordsScreen(initialTopicId: 1, initialTopicName: 'Giao tiếp'));
+      await type(tester);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      await tester.tapAt(const Offset(5, 300));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await pumpDb(tester);
+      expect(isTyping(tester), isFalse);
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+    });
+
+    testWidgets('hộp thêm chủ đề: chạm chỗ trống trong hộp chỉ đóng bàn phím', (tester) async {
+      await openTopics(tester);
+      await tester.tap(find.text('Thêm chủ đề'));
+      await pumpDb(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+      await pumpDb(tester);
+      expect(isTyping(tester), isTrue);
+      await tester.tap(find.text('Tên chủ đề'));
+      await pumpDb(tester);
+      expect(isTyping(tester), isFalse);
+      expect(find.text('Tên chủ đề'), findsOneWidget);
+    });
+
+    testWidgets('bảng sửa hồ sơ: chạm chỗ trống thì đóng bàn phím', (tester) async {
+      await show(tester, BlocProvider(create: (_) => LocaleBloc(injector()), child: const HomeScreen()));
+      await tester.tap(find.text('Cài đặt'));
+      await pumpDb(tester);
+      await tester.tap(find.byTooltip('Sửa'));
+      await pumpDb(tester);
+      await type(tester);
+      await tester.tap(find.text('Chọn ảnh đại diện'));
+      await pumpDb(tester);
+      expect(isTyping(tester), isFalse);
+    });
+  });
+
+  group('bộ từ có sẵn', () {
+    testWidgets('người mới chọn bộ từ ở trang chủ, bỏ một từ rồi thêm', (tester) async {
+      await show(tester, const HomeScreen());
+      await tester.ensureVisible(find.text('Chọn bộ từ có sẵn'));
+      await tester.tap(find.text('Chọn bộ từ có sẵn'));
+      await pumpDb(tester);
+      expect(find.byType(WordPackTile), findsNWidgets(4));
+      await tester.tap(find.text('Du lịch'));
+      await pumpDb(tester);
+      expect(find.text('Thêm 50 từ'), findsOneWidget);
+      await tester.tap(find.text('Hành lý của tôi nặng quá.'));
+      await pumpDb(tester);
+      await tester.tap(find.text('Thêm 49 từ'));
+      await pumpDb(tester);
+      expect(find.textContaining('Đã thêm 49 từ vào chủ đề Du lịch'), findsOneWidget);
+      expect(find.byType(WordPacksScreen), findsNothing);
+      expect(find.text('Chọn bộ từ có sẵn'), findsNothing);
+      final words = [for (final c in (await tester.runAsync(() => db.cards.getCards()))!) c['word']];
+      expect(words, hasLength(49));
+      expect(words, isNot(contains('luggage')));
+    });
+
+    testWidgets('màn giới thiệu từ mới hiện câu mẫu kèm bản dịch', (tester) async {
+      await tester.runAsync(() => db.cards.addCard(
+          word: 'luggage', meaning: 'hành lý', type: 'noun', example: 'My luggage is too heavy.'));
+      await show(tester, const PracticeScreen());
+      expect(find.text('Từ mới, bạn xem qua nhé'), findsOneWidget);
+      expect(find.text('My luggage is too heavy.', findRichText: true), findsOneWidget);
+      expect(find.text('Hành lý của tôi nặng quá.'), findsOneWidget);
+    });
+
+    testWidgets('chủ đề trống mời thêm đúng bộ từ của nó', (tester) async {
+      final id = (await tester.runAsync(() => db.cards.findTopicId('Công việc')))!;
+      await show(tester, TopicWordsScreen(initialTopicId: id, initialTopicName: 'Công việc'));
+      await tester.tap(find.text('Xem bộ từ có sẵn'));
+      await pumpDb(tester);
+      expect(find.text('deadline', findRichText: true), findsNothing);
+      expect(find.textContaining('deadline', findRichText: true), findsWidgets);
+      await tester.tap(find.text('Bỏ chọn tất cả'));
+      await pumpDb(tester);
+      await tester.tap(find.text('Hạn chót là thứ Sáu tuần sau.'));
+      await pumpDb(tester);
+      await tester.tap(find.text('Thêm 1 từ'));
+      await pumpDb(tester);
+      expect(find.text('deadline'), findsOneWidget);
+      expect(find.text('Xem bộ từ có sẵn'), findsNothing);
+    });
+
+    testWidgets('chủ đề không có bộ từ thì không mời', (tester) async {
+      final id = (await tester.runAsync(() => db.cards.findTopicId('Đời sống')))!;
+      await show(tester, TopicWordsScreen(initialTopicId: id, initialTopicName: 'Đời sống'));
+      expect(find.textContaining('Chưa có từ nào'), findsOneWidget);
+      expect(find.text('Xem bộ từ có sẵn'), findsNothing);
+    });
+
+    testWidgets('máy nhỏ, chữ to gấp đôi không tràn', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await show(tester, const WordPacksScreen(only: WordPackId.academic));
+      tester.view.physicalSize = const Size(320, 568);
+      await pumpDb(tester);
+      expect(find.byType(PackWordTile), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, const WordPacksScreen());
+      tester.view.physicalSize = const Size(320, 568);
+      await pumpDb(tester);
+      expect(find.byType(WordPackTile), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('nhấn giữ chủ đề thì hiện nút xoá và sửa, sửa được tên', (tester) async {
     await show(tester, const HomeScreen());
     await tester.tap(find.text('Chủ đề'));
     await pumpDb(tester);
-    await tester.tap(find.byTooltip('Tuỳ chọn khác').first);
+    expect(find.byTooltip('Sửa chủ đề'), findsNothing);
+    await tester.longPress(find.text('Giao tiếp'));
     await pumpDb(tester);
-    await tester.tap(find.text('Sửa'));
+    expect(find.byTooltip('Xoá chủ đề'), findsWidgets);
+    await tester.tap(find.byTooltip('Sửa chủ đề').first);
     await pumpDb(tester);
     await tester.enterText(find.byType(TextField).last, 'Phỏng vấn');
     await tester.tap(find.text('Lưu'));
     await pumpDb(tester);
     expect(find.text('Phỏng vấn'), findsOneWidget);
     expect(find.text('Giao tiếp'), findsNothing);
+    expect(find.byTooltip('Xoá chủ đề'), findsNothing);
   });
 
   group('cài đặt', () {
@@ -1052,9 +1442,9 @@ void main() {
       await pumpDb(tester);
       await tester.tap(find.text('Giao diện và widget'));
       await pumpDb(tester);
-      await tester.tap(find.text('Vườn hoa'));
+      await tester.tap(find.text('Ruộng bậc thang'));
       await pumpDb(tester);
-      expect(await tester.runAsync(() => injector<AppSettingsRepository>().getAppStyle()), 'garden');
+      expect(await tester.runAsync(() => injector<AppSettingsRepository>().getAppStyle()), 'terrace');
       expect(SystemChrome.latestStyle!.statusBarIconBrightness, Brightness.dark);
       await tester.tap(find.byTooltip('Trở về'));
       await pumpDb(tester);
@@ -1062,9 +1452,11 @@ void main() {
       await pumpDb(tester);
       expect(find.byType(SceneView), findsOneWidget);
       expect(find.text('0/10'), findsWidgets);
-      await tester.tap(find.byTooltip('Buổi tối: Trời sao'));
+      await tester.tap(find.byTooltip('Đổi giao diện'));
       await pumpDb(tester);
-      expect(injector<AppearanceCubit>().state.style, AppStyle.night);
+      await tester.tap(find.text('Đêm hoa đăng'));
+      await pumpDb(tester);
+      expect(injector<AppearanceCubit>().state.style, AppStyle.riverNight);
     });
 
     testWidgets('lọc từ, học từ lưới từ rồi số liệu cập nhật', (tester) async {
@@ -1072,7 +1464,7 @@ void main() {
         await db.cards.reviewCard(cardId: await db.cards.addCard(word: 'dog', meaning: 'chó'), rating: 5);
         await db.cards.addCard(word: 'cat', meaning: 'mèo');
       });
-      await useStyle(tester, AppStyle.garden);
+      await useStyle(tester, AppStyle.terrace);
       await show(tester, const HomeScreen());
       expect(find.text('dog'), findsOneWidget);
       await tester.tap(find.text('Cần học'));

@@ -65,7 +65,7 @@ void main() {
     }
 
     testWidgets('giảm chuyển động thì cảnh đứng yên và đã nở đủ', (tester) async {
-      await tester.pumpWidget(app(const SceneView(style: AppStyle.garden, learned: 5, goal: 10), still: true));
+      await tester.pumpWidget(app(const SceneView(style: AppStyle.terrace, learned: 5, goal: 10), still: true));
       await tester.pump();
       await tester.tapAt(const Offset(200, 200));
       // Còn bộ đếm giờ hay hiệu ứng nào chạy thì pumpAndSettle sẽ quá hạn

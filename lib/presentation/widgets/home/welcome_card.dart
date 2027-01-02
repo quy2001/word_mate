@@ -7,8 +7,9 @@ import 'package:word_mate/presentation/widgets/home/home_primary_button.dart';
 /// Hướng dẫn bước đầu tiên khi người dùng chưa có từ nào.
 class WelcomeCard extends StatelessWidget {
   final VoidCallback onAddWord;
+  final VoidCallback onChoosePack;
 
-  const WelcomeCard({super.key, required this.onAddWord});
+  const WelcomeCard({super.key, required this.onAddWord, required this.onChoosePack});
 
   @override
   Widget build(BuildContext context) {
@@ -39,9 +40,22 @@ class WelcomeCard extends StatelessWidget {
           ),
           SizedBox(height: 16.h),
           HomePrimaryButton(
-            label: l10n.addFirstWord,
-            icon: Icons.add_rounded,
-            onPressed: onAddWord,
+            label: l10n.choosePack,
+            icon: Icons.auto_stories_rounded,
+            onPressed: onChoosePack,
+          ),
+          SizedBox(height: 4.h),
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              onPressed: onAddWord,
+              style: TextButton.styleFrom(
+                foregroundColor: context.palette.accentInk,
+                minimumSize: const Size(0, 48),
+              ),
+              icon: Icon(Icons.add_rounded, size: 20.sp),
+              label: Text(l10n.addFirstWord, style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w600)),
+            ),
           ),
         ],
       ),

@@ -119,7 +119,7 @@ class RegisterScreen extends StatelessWidget {
                           },
                           builder: (context, state) {
                             final isSubmitting = state.status == RegisterStatus.submitting;
-                            return ButtonWidget.primary(
+                            final button = ButtonWidget.primary(
                               title: isSubmitting ? l10n.saving : l10n.letsGo,
                               iconAfter: isSubmitting
                                   ? SizedBox(
@@ -142,6 +142,18 @@ class RegisterScreen extends StatelessWidget {
                                       context.read<RegisterBloc>().add(SubmitRegisterEvent());
                                     }
                                   : null,
+                            );
+                            if (state.isValid) return button;
+                            return Column(
+                              children: [
+                                button,
+                                SizedBox(height: 12.h),
+                                Text(
+                                  l10n.enterNicknameHint,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14.sp),
+                                ),
+                              ],
                             );
                           },
                         ),

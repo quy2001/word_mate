@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:word_mate/core/utils/audio_helper.dart';
 import 'package:word_mate/domain/entities/example_sentence.dart';
-import 'package:word_mate/l10n/app_localizations.dart';
 import 'package:word_mate/presentation/theme/app_palette.dart';
+import 'package:word_mate/presentation/widgets/listen_buttons.dart';
 
 /// Câu mẫu có tô đậm từ đang học, kèm bản dịch và nút nghe.
 class HighlightedSentence extends StatelessWidget {
   final ExampleSentence sentence;
 
-  const HighlightedSentence(this.sentence, {super.key});
+  final bool showTranslation;
+
+  /// Màu của từ đang học, mặc định là màu nhấn của giao diện.
+  final Color? highlight;
+
+  const HighlightedSentence(this.sentence, {super.key, this.showTranslation = true, this.highlight});
 
   @override
   Widget build(BuildContext context) {
@@ -27,13 +31,13 @@ class HighlightedSentence extends StatelessWidget {
                   TextSpan(text: text.substring(0, start)),
                   TextSpan(
                     text: text.substring(start, end),
-                    style: TextStyle(color: palette.accentLink, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: highlight ?? palette.accentLink, fontWeight: FontWeight.w700),
                   ),
                   TextSpan(text: text.substring(end)),
                 ]),
                 style: TextStyle(color: palette.ink, fontSize: 16.sp, height: 1.35),
               ),
-              if (sentence.translation.isNotEmpty)
+              if (showTranslation && sentence.translation.isNotEmpty)
                 Padding(
                   padding: EdgeInsets.only(top: 2.h),
                   child: Text(
@@ -44,12 +48,7 @@ class HighlightedSentence extends StatelessWidget {
             ],
           ),
         ),
-        IconButton(
-          tooltip: AppLocalizations.of(context)!.listenSentence,
-          visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.volume_up_rounded, color: palette.ink.withValues(alpha: 0.7), size: 20.sp),
-          onPressed: () => AudioHelper().playWord(context, word: text),
-        ),
+        SentenceListenButtons(text),
       ],
     );
   }

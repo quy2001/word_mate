@@ -16,6 +16,17 @@ class CardDao {
     return db.insert('Cards', cardData);
   }
 
+  Future<void> insertCards(List<Map<String, dynamic>> cards) async {
+    final db = await _appDatabase.database;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final card in cards) {
+        batch.insert('Cards', card);
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   /// Get all topics
   Future<List<Map<String, dynamic>>> getTopics() async {
     final db = await _appDatabase.database;

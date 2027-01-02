@@ -1,12 +1,13 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:word_mate/presentation/responsive/screen_fit.dart';
 import 'package:word_mate/presentation/motion/celebration.dart';
 import 'package:word_mate/presentation/motion/entrance.dart';
+import 'package:word_mate/presentation/theme/scenes/scene_view.dart';
 import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
-import 'package:word_mate/core/utils/audio_helper.dart';
 import 'package:word_mate/injector.dart';
 import 'package:word_mate/presentation/widgets/circle_icon_button.dart';
 import 'package:word_mate/presentation/widgets/register/gradient_background.dart';
@@ -15,6 +16,7 @@ import 'package:word_mate/presentation/widgets/session/session_widgets.dart';
 import 'bloc/flash_card_bloc.dart';
 import 'bloc/flash_card_event.dart';
 import 'bloc/flash_card_state.dart';
+import 'widgets/flash_card_face.dart';
 import 'widgets/flash_card_widget.dart';
 import 'widgets/swipeable_card_stack.dart';
 
@@ -52,6 +54,29 @@ class _FlashCardView extends StatefulWidget {
 
 class _FlashCardViewState extends State<_FlashCardView> {
   final _swipeController = SwipeCardController();
+  final _sceneCache = SceneCache();
+
+  /// Chỉ chia bài ở lượt mở đầu, không lặp lại khi hoàn tác về thẻ đầu.
+  bool _isDealt = false;
+
+  @override
+  void dispose() {
+    _swipeController.dispose();
+    _sceneCache.dispose();
+    super.dispose();
+  }
+
+  CardScene _scene(FlashCardState state) {
+    final history = state.swipeHistory;
+    final known = history.where((k) => k).length;
+    return CardScene(
+      learned: known,
+      // Vừa nhớ được một từ thì vật thể mới nở ra trên thẻ kế tiếp
+      before: known - (history.isNotEmpty && history.last ? 1 : 0),
+      goal: state.cards.length,
+      cache: _sceneCache,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,38 +137,30 @@ class _FlashCardViewState extends State<_FlashCardView> {
     final hasNext = state.currentIndex + 1 < state.cards.length;
     final side = context.sidePadding(16.w, ContentWidth.card);
 
+    final scene = _scene(state);
+    final dealIn = !_isDealt;
+    _isDealt = true;
+
     return Column(
       children: [
         Expanded(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(side, 8.h, side, 16.h),
+            padding: EdgeInsets.fromLTRB(side, 8.h, side, 14.h),
             child: SwipeableCardStack(
               // Đổi key để tạo lại trạng thái kéo khi sang thẻ khác
               key: ValueKey(state.currentIndex),
               controller: _swipeController,
-              nextCard: hasNext
-                  ? FlashCardWidget(cardData: state.cards[state.currentIndex + 1])
-                  : null,
+              dealIn: dealIn,
+              nextCard: hasNext ? FlashCardBack(scene: scene) : null,
+              thirdCard: state.currentIndex + 2 < state.cards.length ? FlashCardBack(scene: scene) : null,
               onSwipeLeft: () => bloc.add(SwipeCardEvent(isKnown: false)),
               onSwipeRight: () => bloc.add(SwipeCardEvent(isKnown: true)),
-              leftOverlay: _SwipeOverlay(
-                label: l10n.notRemembered,
-                color: context.palette.warning,
-                angle: -0.16,
-              ),
-              rightOverlay: _SwipeOverlay(
-                label: l10n.remembered,
-                color: context.palette.positive,
-                angle: 0.16,
-              ),
               card: FlashCardWidget(
                 cardData: card,
                 isFlipped: state.isFlipped,
+                pull: _swipeController.pull,
+                scene: scene,
                 onFlip: () => bloc.add(FlipCardEvent()),
-                onPlayAudio: () => AudioHelper().playWord(
-                  context,
-                  word: card['word'] as String? ?? '',
-                ),
               ),
             ),
           ),
@@ -158,6 +175,8 @@ class _FlashCardViewState extends State<_FlashCardView> {
                   label: l10n.notRemembered,
                   count: state.swipeHistory.where((known) => !known).length,
                   color: context.palette.warning,
+                  pull: _swipeController.pull,
+                  side: -1,
                   onPressed: () => _swipeController.swipe(isRight: false),
                 ),
               ),
@@ -174,6 +193,8 @@ class _FlashCardViewState extends State<_FlashCardView> {
                   label: l10n.remembered,
                   count: state.swipeHistory.where((known) => known).length,
                   color: context.palette.positive,
+                  pull: _swipeController.pull,
+                  side: 1,
                   onPressed: () => _swipeController.swipe(isRight: true),
                 ),
               ),
@@ -252,43 +273,6 @@ class _FlashCardViewState extends State<_FlashCardView> {
   }
 }
 
-class _SwipeOverlay extends StatelessWidget {
-  final String label;
-  final Color color;
-  final double angle;
-
-  const _SwipeOverlay({required this.label, required this.color, required this.angle});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      // Dấu nằm ở góc còn thấy được khi thẻ trượt đi
-      alignment: angle > 0 ? Alignment.topLeft : Alignment.topRight,
-      padding: EdgeInsets.all(24.w),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(24.r),
-        border: Border.all(color: color, width: 2),
-      ),
-      child: Transform.rotate(
-        angle: -angle,
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
-          decoration: BoxDecoration(
-            color: context.palette.flashCard,
-            borderRadius: BorderRadius.circular(12.r),
-            border: Border.all(color: color, width: 3),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(color: color, fontSize: 24.sp, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _AnswerButton extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -296,7 +280,13 @@ class _AnswerButton extends StatelessWidget {
   final Color color;
   final VoidCallback onPressed;
 
+  /// Kéo thẻ về phía [side] thì nút phồng và sáng dần lên.
+  final ValueListenable<Offset> pull;
+  final int side;
+
   const _AnswerButton({
+    required this.pull,
+    required this.side,
     required this.icon,
     required this.label,
     required this.count,
@@ -306,32 +296,42 @@ class _AnswerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(
-      scale: 0.95,
-      child: OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        backgroundColor: color.withValues(alpha: 0.12),
-        side: BorderSide(color: color.withValues(alpha: 0.7), width: 1.5),
-        padding: EdgeInsets.symmetric(vertical: 14.h, horizontal: 8.w),
-        minimumSize: const Size(0, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20.sp),
-            SizedBox(width: 6.w),
-            Text(
-              count > 0 ? '$label · $count' : label,
-              style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w700),
+    return ValueListenableBuilder(
+      valueListenable: pull,
+      builder: (_, offset, __) => _buildButton((offset.dx * side).clamp(0.0, 1.0)),
+    );
+  }
+
+  Widget _buildButton(double lit) {
+    return Transform.scale(
+      scale: 1 + 0.06 * lit,
+      child: Pressable(
+        scale: 0.92,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: color,
+            backgroundColor: color.withValues(alpha: 0.14 + 0.26 * lit),
+            side: BorderSide(color: color.withValues(alpha: 0.7 + 0.3 * lit), width: 1.5 + lit),
+            padding: EdgeInsets.symmetric(vertical: 14.h, horizontal: 8.w),
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22.r)),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 20.sp),
+                SizedBox(width: 6.w),
+                Text(
+                  count > 0 ? '$label · $count' : label,
+                  style: TextStyle(fontSize: 15.sp, fontWeight: FontWeight.w700),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }

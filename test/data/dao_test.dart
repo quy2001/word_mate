@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:word_mate/data/data_sources/local/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,41 @@ void main() {
       final id = await addCardAt(1);
       await db.cardDao.reviewCard(cardId: id, rating: 5);
       expect(await db.homeDao.getDayStreak(), 2);
+    });
+
+    test('chuỗi dài hơn một tháng khớp cách đếm từng ngày, kể cả ôn sát nửa đêm', () async {
+      final database = await db.app.database;
+      final random = Random(7);
+      for (var round = 0; round < 12; round++) {
+        await database.delete('ReviewHistory');
+        await database.delete('Cards');
+        final card = await addCardAt(200);
+        final active = <int>{};
+        for (var d = round.isEven ? 0 : 1; d < 100; d++) {
+          if (random.nextInt(40) == 0) continue;
+          active.add(d);
+          if (d % 3 == 0) {
+            await addCardAt(d);
+          } else {
+            final ts = daysAgoTs(d) + (random.nextBool() ? 43199 : -43200);
+            await database.insert('ReviewHistory', {'card_id': card, 'review_ts': ts, 'rating': 3});
+          }
+        }
+        var day = active.contains(0) ? 0 : 1, expected = 0;
+        while (active.contains(day++)) {
+          expected++;
+        }
+        expect(await db.homeDao.getDayStreak(), expected);
+      }
+    });
+
+    test('từ học lần đầu hôm nay chỉ đếm một lần, không đếm từ đã học hôm trước', () async {
+      final database = await db.app.database;
+      final ids = [for (var i = 0; i < 3; i++) await addCardAt(5)];
+      for (final (card, days) in [(ids[0], 0), (ids[0], 0), (ids[1], 3), (ids[1], 0), (ids[2], 2)]) {
+        await database.insert('ReviewHistory', {'card_id': card, 'review_ts': daysAgoTs(days), 'rating': 3});
+      }
+      expect((await db.homeDao.getNewWordQuota()).startedToday, 1);
     });
 
     test('nghỉ trọn một ngày thì chuỗi về 0', () async {

@@ -91,7 +91,7 @@ class ExerciseBuilder {
     for (var i = 0; i < words.length; i += _introAtOnce) {
       final group = words.sublist(i, min(i + _introAtOnce, words.length));
       session
-        ..addAll([for (final w in group) if (w.isNew) Exercise(kind: ExerciseKind.introduce, word: w)])
+        ..addAll([for (final w in group) if (w.isNew) create(ExerciseKind.introduce, w, pool: pool, examples: examples)])
         ..addAll([for (final w in group) ask(w, 0)]);
     }
     for (var round = 1; round < rounds; round++) {
@@ -145,7 +145,12 @@ class ExerciseBuilder {
           sentence: sentence,
           options: _shuffled(sentence.text.split(' ')),
         );
-      case ExerciseKind.listen || ExerciseKind.typeWord || ExerciseKind.introduce:
+      case ExerciseKind.introduce:
+        // Câu ví dụ của từ, kèm bản dịch nếu kho câu có
+        final own = word.example.split('\n');
+        final known = [for (final s in examples[word.id] ?? const <ExampleSentence>[]) if (own.contains(s.text)) s];
+        return Exercise(kind: kind, word: word, answer: word.word, sentence: known.isEmpty ? null : known.first);
+      case ExerciseKind.listen || ExerciseKind.typeWord:
         return Exercise(kind: kind, word: word, answer: word.word);
     }
   }

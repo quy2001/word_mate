@@ -8,6 +8,7 @@ import 'package:word_mate/presentation/theme/app_palette.dart';
 import 'package:word_mate/presentation/views/add_word/bloc/add_word_bloc.dart';
 import 'package:word_mate/presentation/views/add_word/bloc/add_word_event.dart';
 import 'package:word_mate/presentation/views/add_word/bloc/add_word_state.dart';
+import 'package:word_mate/presentation/widgets/add_word/topic_picker.dart';
 import 'package:word_mate/presentation/widgets/add_word/word_card.dart';
 import 'package:word_mate/presentation/widgets/add_word/word_pickers.dart';
 import 'package:word_mate/presentation/widgets/add_word/word_sheet.dart';
@@ -63,12 +64,11 @@ class _AddWordSheetContentState extends State<_AddWordSheetContent> {
   @override
   void initState() {
     super.initState();
-    // Đợi bảng trượt lên xong mới đọc chủ đề và mở bàn phím để không bị giật
+    context.read<AddWordBloc>().add(LoadTopicsEvent(preSelectedTopicId: widget.preSelectedTopicId));
+    // Đợi bảng trượt lên xong mới mở bàn phím để không bị giật
     Future.delayed(const Duration(milliseconds: 350), () {
-      if (mounted) {
-        context.read<AddWordBloc>().add(LoadTopicsEvent(preSelectedTopicId: widget.preSelectedTopicId));
-        if (!_meaningFocusNode.hasFocus) _wordFocusNode.requestFocus();
-      }
+      // Đang mở danh sách chủ đề thì không giật con trỏ về ô từ
+      if (mounted && ModalRoute.of(context)!.isCurrent && !_meaningFocusNode.hasFocus) _wordFocusNode.requestFocus();
     });
   }
 

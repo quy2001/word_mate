@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:word_mate/common/constants.dart';
 import 'package:word_mate/data/data_sources/local/app_database.dart';
@@ -76,6 +78,16 @@ class BackupDao {
       if (!isRegistered || tables['Cards']!.isEmpty) return null;
       return (tables: tables, changes: changes);
     });
+  }
+
+  /// Lần cuối file dữ liệu bị ghi, kể cả phần SQLite còn để ở file -wal.
+  Future<DateTime> modifiedAt() async {
+    final path = (await _appDatabase.database).path;
+    final main = await File(path).lastModified();
+    final wal = File('$path-wal');
+    if (!await wal.exists()) return main;
+    final pending = await wal.lastModified();
+    return pending.isAfter(main) ? pending : main;
   }
 
   Future<bool> isHealthy() async {

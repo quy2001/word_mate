@@ -16,6 +16,9 @@ import 'package:word_mate/presentation/views/flash_card/flash_card_screen.dart';
 import 'package:word_mate/presentation/views/practice/practice_screen.dart';
 import 'package:word_mate/presentation/views/use_word/use_word_screen.dart';
 import 'package:word_mate/presentation/views/word_detail/word_detail_screen.dart';
+import 'package:word_mate/domain/entities/word_pack.dart';
+import 'package:word_mate/presentation/views/word_packs/word_packs_screen.dart';
+import 'package:word_mate/presentation/widgets/home/home_primary_button.dart';
 import 'package:word_mate/presentation/widgets/session/study_mode_tile.dart';
 import 'package:word_mate/presentation/widgets/circle_icon_button.dart';
 import 'package:word_mate/presentation/widgets/load_error_view.dart';
@@ -64,6 +67,14 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// Bộ từ có sẵn của chủ đề đang mở. Xét theo tên đã lưu, không theo tên đang hiện.
+  WordPackId? _packOf(TopicWordsState state) {
+    for (final topic in state.topics) {
+      if (topic['topic_id'] == state.selectedTopicId) return WordPackId.ofTopic(topic['name'] as String?);
+    }
+    return null;
   }
 
   Future<void> _study(BuildContext context, int? topicId) async {
@@ -200,6 +211,7 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                                 Expanded(
                                   child: TextField(
                                     controller: _searchController,
+                                    textInputAction: TextInputAction.search,
                                     onChanged: (val) {
                                       context
                                           .read<TopicWordsBloc>()
@@ -240,18 +252,9 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
                         // Vocabulary Words cards list
                         Expanded(
                           child: state.cards.isEmpty
-                              ? Center(
-                                  child: Text(
-                                    state.searchQuery.trim().isEmpty
-                                        ? '${l10n.emptyTopicTitle}\n${l10n.emptyTopicMessage}'
-                                        : l10n.noWordsFound,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color:
-                                          context.palette.ink.withValues(alpha: 0.65),
-                                      fontSize: 16.sp,
-                                    ),
-                                  ),
+                              ? _EmptyTopic(
+                                  isSearching: state.searchQuery.trim().isNotEmpty,
+                                  pack: _packOf(state),
                                 )
                               : _WordList(cards: state.cards),
                         ),
@@ -264,7 +267,8 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
           ),
         ),
       ),
-      floatingActionButton: BlocBuilder<TopicWordsBloc, TopicWordsState>(
+      // Đang gõ tìm kiếm thì cất nút thêm, khỏi che kết quả trên bàn phím
+      floatingActionButton: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : BlocBuilder<TopicWordsBloc, TopicWordsState>(
         builder: (context, state) {
           final currentTopicId = state.selectedTopicId;
           return FloatingActionButton(
@@ -308,6 +312,46 @@ class _TopicWordsScreenContentState extends State<_TopicWordsScreenContent> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Chủ đề chưa có từ: mời thêm bộ từ có sẵn nếu chủ đề này có.
+class _EmptyTopic extends StatelessWidget {
+  final bool isSearching;
+  final WordPackId? pack;
+
+  const _EmptyTopic({required this.isSearching, required this.pack});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          context.sidePadding(32.w, ContentWidth.form), 0, context.sidePadding(32.w, ContentWidth.form), 90.h),
+        child: Column(
+          children: [
+            Text(
+              isSearching ? l10n.noWordsFound : '${l10n.emptyTopicTitle}\n${l10n.emptyTopicMessage}',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: context.palette.ink.withValues(alpha: 0.7), fontSize: 16.sp, height: 1.4),
+            ),
+            if (pack != null && !isSearching) ...[
+              SizedBox(height: 20.h),
+              HomePrimaryButton(
+                label: l10n.viewPack,
+                icon: Icons.auto_stories_rounded,
+                onPressed: () async {
+                  final bloc = context.read<TopicWordsBloc>();
+                  final added = await Navigator.of(context).push(WordPacksScreen.route(only: pack));
+                  if (added == true && !bloc.isClosed) bloc.add(RefreshWordsEvent());
+                },
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -461,8 +505,8 @@ class _WordCard extends StatelessWidget {
                           child: Text(
                             AppUtils.getLocalizedWordType(type, l10n).toUpperCase(),
                             style: TextStyle(
-                              color: context.palette.accentAlt,
-                              fontSize: 11.sp,
+                              color: context.palette.accentLink,
+                              fontSize: 12.sp,
                               fontWeight: FontWeight.bold,
                             ),
                           ),

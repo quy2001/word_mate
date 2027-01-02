@@ -6,6 +6,8 @@ import 'package:word_mate/presentation/widgets/home/home_card.dart';
 
 /// Ba việc nhỏ mỗi ngày, tự đánh dấu xong theo dữ liệu học.
 class TodayTasksCard extends StatelessWidget {
+  /// Chưa lưu từ nào thì việc đầu tiên là thêm từ, chưa có gì để ôn.
+  final bool hasWords;
   final int dueLearned;
   final int learnedToday;
   final int dailyGoal;
@@ -16,6 +18,7 @@ class TodayTasksCard extends StatelessWidget {
 
   const TodayTasksCard({
     super.key,
+    required this.hasWords,
     required this.dueLearned,
     required this.learnedToday,
     required this.dailyGoal,
@@ -28,19 +31,25 @@ class TodayTasksCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final review = (
+      title: !hasWords
+          ? l10n.taskReviewLater
+          : dueLearned > 0
+              ? l10n.taskReview(dueLearned)
+              : l10n.taskReviewDone,
+      done: hasWords && dueLearned == 0,
+      onTap: hasWords ? onReview : null,
+    );
+    final add = (title: l10n.taskAdd, done: addedToday > 0, onTap: onAddWord);
     final tasks = [
-      (
-        title: dueLearned > 0 ? l10n.taskReview(dueLearned) : l10n.taskReviewDone,
-        done: dueLearned == 0,
-        onTap: onReview,
-      ),
+      hasWords ? review : add,
       (
         title: l10n.taskLearn(dailyGoal),
         done: learnedToday >= dailyGoal,
         // Hết từ mới để học thì phải thêm từ trước
         onTap: newWordsToday > 0 ? onReview : onAddWord,
       ),
-      (title: l10n.taskAdd, done: addedToday > 0, onTap: onAddWord),
+      hasWords ? add : review,
     ];
     final done = tasks.where((t) => t.done).length;
     final next = tasks.indexWhere((t) => !t.done);
@@ -144,7 +153,7 @@ class _TaskRow extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!done) Icon(Icons.chevron_right_rounded, color: color.withValues(alpha: 0.7), size: 22.sp),
+                  if (onTap != null) Icon(Icons.chevron_right_rounded, color: color.withValues(alpha: 0.7), size: 22.sp),
                 ],
               ),
             ),

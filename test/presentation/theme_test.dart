@@ -45,7 +45,7 @@ void main() {
   test('giao diện theo giờ và lần đổi kế tiếp', () {
     DateTime at(int h, [int m = 0]) => DateTime(2026, 5, 31, h, m);
     expect([0, 4, 5, 10, 11, 14, 15, 18, 19, 23].map((h) => AppStyle.at(at(h)).name), [
-      'night', 'night', 'garden', 'garden', 'pond', 'pond', 'paper', 'paper', 'night', 'night',
+      'riverNight', 'riverNight', 'terrace', 'terrace', 'bay', 'bay', 'oldTown', 'oldTown', 'riverNight', 'riverNight',
     ]);
     expect(AppStyle.nextChange(at(4, 59)), at(5));
     expect(AppStyle.nextChange(at(11)), at(15));
@@ -106,11 +106,11 @@ void main() {
     test('mở lại app vẫn giữ giao diện, bố cục hai loại lưu riêng', () async {
       final cubit = await open();
       await cubit.toggleWidget(HomeWidgetType.stats);
-      await cubit.selectStyle(AppStyle.pond);
+      await cubit.selectStyle(AppStyle.bay);
       await cubit.moveWidget(0, 2);
       final state = (await open()).state;
       expect(state, cubit.state);
-      expect(state.style, AppStyle.pond);
+      expect(state.style, AppStyle.bay);
       expect(state.classicLayout.hidden, contains(HomeWidgetType.stats));
       expect(state.sceneLayout.order[2], HomeWidgetType.words);
       await cubit.resetLayout();
@@ -118,18 +118,26 @@ void main() {
       expect((await open()).state.classicLayout.hidden, contains(HomeWidgetType.stats));
     });
 
+    test('đang chọn tranh của bản cũ thì chuyển sang tranh cùng buổi', () async {
+      final settings = AppSettingsRepositoryImpl(AppSettingsDao(db.app));
+      for (final (old, style) in [('garden', AppStyle.terrace), ('pond', AppStyle.bay), ('paper', AppStyle.oldTown), ('night', AppStyle.riverNight)]) {
+        await settings.saveAppStyle(old);
+        expect((await open()).state.style, style);
+      }
+    });
+
     test('tự đổi theo giờ, chọn tay thì tắt', () async {
       now = DateTime(2026, 5, 31, 8);
       final cubit = await open();
       await cubit.setFollowsClock(true);
-      expect(cubit.state.style, AppStyle.garden);
+      expect(cubit.state.style, AppStyle.terrace);
       now = DateTime(2026, 5, 31, 20);
       cubit.refreshClock();
-      expect(cubit.state.style, AppStyle.night);
+      expect(cubit.state.style, AppStyle.riverNight);
       expect((await open()).state.followsClock, isTrue);
-      await cubit.selectStyle(AppStyle.paper);
+      await cubit.selectStyle(AppStyle.oldTown);
       cubit.refreshClock();
-      expect(cubit.state.style, AppStyle.paper);
+      expect(cubit.state.style, AppStyle.oldTown);
       expect((await open()).state.followsClock, isFalse);
     });
   });

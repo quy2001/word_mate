@@ -23,7 +23,7 @@ class MonthlyEstimationBadge extends StatelessWidget {
       child: Text(
         l10n.wordsPerMonth(wordsPerMonth),
         style: TextStyle(
-          color: const Color(0xFF28A745),
+          color: const Color(0xFF86EFAC),
           fontSize: 14.sp,
           fontWeight: FontWeight.w500,
         ),

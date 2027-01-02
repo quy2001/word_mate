@@ -19,10 +19,10 @@ class DueWordsQuery {
     final row = (await db.rawQuery('''
       SELECT
         (SELECT COUNT(*) FROM Cards WHERE $isNew) AS waiting,
-        (SELECT COUNT(*) FROM (
-          SELECT card_id FROM ReviewHistory GROUP BY card_id HAVING MIN(review_ts) >= ?
+        (SELECT COUNT(DISTINCT card_id) FROM ReviewHistory R WHERE review_ts >= ?1 AND NOT EXISTS (
+          SELECT 1 FROM ReviewHistory WHERE card_id = R.card_id AND review_ts < ?1
         )) AS started_today,
-        (SELECT value FROM AppSettings WHERE key = ?) AS goal
+        (SELECT value FROM AppSettings WHERE key = ?2) AS goal
     ''', [startOfDay, Constants.keyDailyGoal])).single;
     return NewWordQuota(
       waiting: row['waiting'] as int,

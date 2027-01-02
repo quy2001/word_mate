@@ -11,6 +11,9 @@ import 'package:word_mate/presentation/widgets/bottom_nav/bottom_nav_event.dart'
 import 'package:word_mate/presentation/widgets/bottom_nav/bottom_nav_state.dart';
 import 'package:word_mate/l10n/app_localizations.dart';
 
+/// Bề ngang mỗi mục, đủ cho nhãn dài nhất ở cỡ chữ thường.
+const _itemWidth = 61.0;
+
 class CustomBottomNav extends StatelessWidget {
   const CustomBottomNav({super.key});
 
@@ -43,13 +46,13 @@ class CustomBottomNav extends StatelessWidget {
                   builder: (context, box) => Stack(
                     fit: StackFit.expand,
                     children: [
-                      _Marker(left: (box.maxWidth - 56.w) * state.selectedIndex / 4 + 18.w),
+                      _Marker(left: (box.maxWidth - _itemWidth.w) * state.selectedIndex / 4 + (_itemWidth.w - 20.w) / 2),
                       Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _NavItem(icon: Icons.home_rounded, label: l10n.home, index: 0, currentIndex: state.selectedIndex),
                     _NavItem(icon: Icons.grid_view_rounded, label: l10n.topics, index: 1, currentIndex: state.selectedIndex),
-                    SizedBox(width: 56.w), // Space for FAB overlapping
+                    SizedBox(width: _itemWidth.w), // Space for FAB overlapping
                     _NavItem(icon: Icons.bar_chart_rounded, label: l10n.navStats, index: 3, currentIndex: state.selectedIndex),
                     _NavItem(icon: Icons.settings_rounded, label: l10n.settings, index: 4, currentIndex: state.selectedIndex),
                   ],
@@ -109,17 +112,21 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSelected = index == currentIndex;
     
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      // Máy đặt chữ to: thanh không đủ chỗ, nhấn giữ để xem nhãn cỡ lớn
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: GestureDetector(
       onTap: () {
         if (!isSelected) HapticFeedback.selectionClick();
         context.read<BottomNavBloc>().add(ChangeTabEvent(index));
       },
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 56.w,
-        // Chữ của máy đặt to thì thu lại cho vừa thanh
-        child: FittedBox(
-        fit: BoxFit.scaleDown,
+        width: _itemWidth.w,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -135,19 +142,26 @@ class _NavItem extends StatelessWidget {
               ),
             ),
             SizedBox(height: 2.h),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? context.palette.ink : context.palette.navLabel,
-                fontSize: 11.sp,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+            Flexible(
+              child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  color: isSelected ? context.palette.ink : context.palette.navLabel,
+                  fontSize: 12.sp,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
               ),
             ),
             // Chỗ của vạch đánh dấu
             SizedBox(height: 8.h),
           ],
         ),
-        ),
+      ),
+      ),
       ),
     );
   }
