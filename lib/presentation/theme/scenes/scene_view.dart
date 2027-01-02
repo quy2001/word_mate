@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:word_mate/presentation/motion/entrance.dart';
@@ -116,6 +118,12 @@ class _SceneViewState extends State<SceneView> with TickerProviderStateMixin {
   /// Giữ tới khi tắt app để mở lại trang chủ không phải giật lần nữa.
   static final _pace = ScenePace();
 
+  /// Không ai chạm màn hình chừng này thì vẽ 30 hình/giây để đỡ tốn pin.
+  static const _idleAfter = Duration(seconds: 5);
+
+  /// Nghỉ rồi chờ nhịp màn hình kế tiếp: màn 60, 90 hay 120 Hz đều ra 33 ms một hình.
+  static const _idleRest = Duration(milliseconds: 27);
+
   /// Các lớp phóng to một chút để khi trôi lệch nhau không hở mép.
   static const _overscan = 1.045;
 
@@ -124,6 +132,10 @@ class _SceneViewState extends State<SceneView> with TickerProviderStateMixin {
   Duration _now = Duration.zero;
   Duration _paused = Duration.zero;
   late final _ticker = createTicker(_tick);
+
+  /// Giờ của cảnh ở lần chạm màn hình gần nhất.
+  Duration _awakeAt = Duration.zero;
+  Timer? _rest;
   Size _size = Size.zero;
   final _repaint = ValueNotifier(0);
   final _touches = <_Touch>[];
@@ -138,6 +150,7 @@ class _SceneViewState extends State<SceneView> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
     _grow = AnimationController(vsync: this);
     final first = ((widget.initialLearned ?? 0) / _goal).clamp(0.0, 1.0) * _slots;
     _bloom = AlwaysStoppedAnimation(widget.animate ? first : _target);
@@ -181,10 +194,27 @@ class _SceneViewState extends State<SceneView> with TickerProviderStateMixin {
     _grow.forward(from: 0);
   }
 
-  /// Dừng khi màn hình khác che lên hoặc máy bật "giảm chuyển động".
+  void _onPointer(PointerEvent event) => _wake();
+
+  /// Trở lại vẽ đủ nhịp.
+  void _wake() {
+    _awakeAt = _now;
+    if (_rest == null) return;
+    _rest?.cancel();
+    _rest = null;
+    _ticker.muted = false;
+  }
+
+  /// Dừng khi màn hình, khung hay hộp thoại khác che lên hoặc máy bật "giảm chuyển động".
   void _syncLoop() {
-    final run = widget.animate && !_pace.isStill && TickerMode.valuesOf(context).enabled && !context.reduceMotion;
+    final isOnTop = ModalRoute.isCurrentOf(context) ?? true;
+    final run = widget.animate &&
+        isOnTop &&
+        !_pace.isStill &&
+        TickerMode.valuesOf(context).enabled &&
+        !context.reduceMotion;
     if (run == _ticker.isActive) return;
+    _wake();
     if (run) {
       _ticker.start();
     } else {
@@ -195,15 +225,23 @@ class _SceneViewState extends State<SceneView> with TickerProviderStateMixin {
 
   void _tick(Duration elapsed) {
     final now = _paused + elapsed;
-    if (_pace.tick(elapsed) && _pace.isStill) {
+    final isIdle = now - _awakeAt > _idleAfter;
+    // Đang cố ý vẽ thưa thì không tính là máy chậm
+    if (!isIdle && _pace.tick(elapsed) && _pace.isStill) {
       _touches.clear();
       _syncLoop();
       return;
     }
-    if (now > _paused && now - _now < (_pace.isHalved ? _pace.halfFrame : _frame)) return;
+    if (!isIdle && now > _paused && now - _now < (_pace.isHalved ? _pace.halfFrame : _frame)) return;
     _now = now;
     _touches.removeWhere((touch) => now - touch.start > _touchTime);
     _repaint.value++;
+    if (!isIdle) return;
+    _ticker.muted = true;
+    _rest = Timer(_idleRest, () {
+      _rest = null;
+      _ticker.muted = false;
+    });
   }
 
   void _touch(Offset at, {Duration delay = Duration.zero}) {
@@ -235,6 +273,8 @@ class _SceneViewState extends State<SceneView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    _rest?.cancel();
     _ticker.dispose();
     _grow.dispose();
     _repaint.dispose();
